@@ -1,0 +1,6 @@
+streamlit
+underthesea
+scikit-learn
+pandas
+python-docx
+pytest
