@@ -8,8 +8,7 @@ import streamlit as st
 from plagiarism_checker.preprocessing import preprocess_text
 
 st.set_page_config(
-    page_title="Đánh giá tương đồng văn bản",
-    page_icon="📄",
+    page_title="ĐATN - Hệ thống đánh giá mức độ trùng lặp văn bản",
 )
 
 st.title("Hệ thống đánh giá mức độ trùng lặp văn bản")

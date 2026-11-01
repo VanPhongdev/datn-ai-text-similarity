@@ -1,0 +1,105 @@
+pair_id,reference_text,input_text,category,label,source,notes
+
+P001,"Trí tuệ nhân tạo đang phát triển nhanh chóng.","Trí tuệ nhân tạo đang phát triển nhanh chóng.",direct_copy,1,manual,Exact copy
+P002,"Công nghệ thông tin đóng vai trò quan trọng trong đời sống.","Công nghệ thông tin đóng vai trò quan trọng trong đời sống.",direct_copy,1,manual,Exact copy
+P003,"Học máy là một nhánh của trí tuệ nhân tạo.","Học máy là một nhánh của trí tuệ nhân tạo.",direct_copy,1,manual,Exact copy
+P004,"Dữ liệu lớn được sử dụng trong nhiều lĩnh vực khác nhau.","Dữ liệu lớn được sử dụng trong nhiều lĩnh vực khác nhau.",direct_copy,1,manual,Exact copy
+P005,"Xử lý ngôn ngữ tự nhiên giúp máy tính hiểu ngôn ngữ con người.","Xử lý ngôn ngữ tự nhiên giúp máy tính hiểu ngôn ngữ con người.",direct_copy,1,manual,Exact copy
+P006,"Máy tính có khả năng xử lý lượng lớn dữ liệu trong thời gian ngắn.","Máy tính có khả năng xử lý lượng lớn dữ liệu trong thời gian ngắn.",direct_copy,1,manual,Exact copy
+P007,"Trí tuệ nhân tạo được ứng dụng trong lĩnh vực y tế.","Trí tuệ nhân tạo được ứng dụng trong lĩnh vực y tế.",direct_copy,1,manual,Exact copy
+P008,"Internet giúp con người trao đổi thông tin nhanh chóng.","Internet giúp con người trao đổi thông tin nhanh chóng.",direct_copy,1,manual,Exact copy
+P009,"Học sâu sử dụng mạng nơ-ron nhân tạo để học từ dữ liệu.","Học sâu sử dụng mạng nơ-ron nhân tạo để học từ dữ liệu.",direct_copy,1,manual,Exact copy
+P010,"Dữ liệu là tài nguyên quan trọng trong nền kinh tế số.","Dữ liệu là tài nguyên quan trọng trong nền kinh tế số.",direct_copy,1,manual,Exact copy
+P011,"Phần mềm giúp tự động hóa nhiều công việc trong doanh nghiệp.","Phần mềm giúp tự động hóa nhiều công việc trong doanh nghiệp.",direct_copy,1,manual,Exact copy
+P012,"An toàn thông tin là vấn đề quan trọng trong môi trường mạng.","An toàn thông tin là vấn đề quan trọng trong môi trường mạng.",direct_copy,1,manual,Exact copy
+P013,"Công nghệ điện toán đám mây hỗ trợ lưu trữ dữ liệu trực tuyến.","Công nghệ điện toán đám mây hỗ trợ lưu trữ dữ liệu trực tuyến.",direct_copy,1,manual,Exact copy
+P014,"Robot có thể hỗ trợ con người thực hiện các công việc nguy hiểm.","Robot có thể hỗ trợ con người thực hiện các công việc nguy hiểm.",direct_copy,1,manual,Exact copy
+P015,"Thị giác máy tính cho phép máy tính phân tích hình ảnh và video.","Thị giác máy tính cho phép máy tính phân tích hình ảnh và video.",direct_copy,1,manual,Exact copy
+P016,"Cơ sở dữ liệu được sử dụng để lưu trữ và quản lý thông tin.","Cơ sở dữ liệu được sử dụng để lưu trữ và quản lý thông tin.",direct_copy,1,manual,Exact copy
+P017,"Mạng máy tính cho phép nhiều thiết bị kết nối và trao đổi dữ liệu.","Mạng máy tính cho phép nhiều thiết bị kết nối và trao đổi dữ liệu.",direct_copy,1,manual,Exact copy
+P018,"Ứng dụng di động ngày càng phổ biến trong cuộc sống hàng ngày.","Ứng dụng di động ngày càng phổ biến trong cuộc sống hàng ngày.",direct_copy,1,manual,Exact copy
+P019,"Thuật toán là tập hợp các bước để giải quyết một bài toán.","Thuật toán là tập hợp các bước để giải quyết một bài toán.",direct_copy,1,manual,Exact copy
+P020,"Hệ thống thông tin hỗ trợ quá trình quản lý và ra quyết định.","Hệ thống thông tin hỗ trợ quá trình quản lý và ra quyết định.",direct_copy,1,manual,Exact copy
+P021,"Công nghệ số đang làm thay đổi phương thức học tập và làm việc.","Công nghệ số đang làm thay đổi phương thức học tập và làm việc.",direct_copy,1,manual,Exact copy
+P022,"Xử lý dữ liệu là một bước quan trọng trong phân tích thông tin.","Xử lý dữ liệu là một bước quan trọng trong phân tích thông tin.",direct_copy,1,manual,Exact copy
+P023,"Hệ thống gợi ý giúp người dùng tìm kiếm sản phẩm phù hợp.","Hệ thống gợi ý giúp người dùng tìm kiếm sản phẩm phù hợp.",direct_copy,1,manual,Exact copy
+P024,"Ngôn ngữ lập trình được sử dụng để xây dựng các ứng dụng phần mềm.","Ngôn ngữ lập trình được sử dụng để xây dựng các ứng dụng phần mềm.",direct_copy,1,manual,Exact copy
+P025,"Công nghệ trí tuệ nhân tạo đang được nghiên cứu và phát triển rộng rãi.","Công nghệ trí tuệ nhân tạo đang được nghiên cứu và phát triển rộng rãi.",direct_copy,1,manual,Exact copy
+
+P026,"Trí tuệ nhân tạo đang phát triển nhanh chóng.","AI đang phát triển với tốc độ rất cao.",word_change,1,manual,Replace related words
+P027,"Công nghệ thông tin đóng vai trò quan trọng trong đời sống.","Công nghệ thông tin giữ vị trí thiết yếu trong cuộc sống.",word_change,1,manual,Replace related words
+P028,"Học máy là một nhánh của trí tuệ nhân tạo.","Máy học là một lĩnh vực thuộc trí tuệ nhân tạo.",word_change,1,manual,Replace related words
+P029,"Dữ liệu lớn được sử dụng trong nhiều lĩnh vực khác nhau.","Big Data được ứng dụng trong nhiều ngành nghề khác nhau.",word_change,1,manual,Replace related words
+P030,"Internet giúp con người trao đổi thông tin nhanh chóng.","Mạng Internet hỗ trợ mọi người truyền tải thông tin một cách nhanh lẹ.",word_change,1,manual,Replace related words
+P031,"Học sâu sử dụng mạng nơ-ron nhân tạo để học từ dữ liệu.","Deep Learning vận dụng mạng neuron nhân tạo để tiếp thu kiến thức từ dữ liệu.",word_change,1,manual,Replace related words
+P032,"An toàn thông tin là vấn đề quan trọng trong môi trường mạng.","Bảo mật thông tin là yếu tố thiết yếu trên không gian mạng.",word_change,1,manual,Replace related words
+P033,"Công nghệ điện toán đám mây hỗ trợ lưu trữ dữ liệu trực tuyến.","Cloud Computing giúp người dùng bảo quản dữ liệu trên Internet.",word_change,1,manual,Replace related words
+P034,"Robot có thể hỗ trợ con người thực hiện các công việc nguy hiểm.","Người máy có khả năng giúp con người tiến hành những nhiệm vụ có tính rủi ro cao.",word_change,1,manual,Replace related words
+P035,"Thị giác máy tính cho phép máy tính phân tích hình ảnh và video.","Computer Vision giúp hệ thống máy tính nhận biết và xử lý hình ảnh cùng video.",word_change,1,manual,Replace related words
+P036,"Cơ sở dữ liệu được sử dụng để lưu trữ và quản lý thông tin.","Database phục vụ việc bảo quản và điều hành dữ liệu.",word_change,1,manual,Replace related words
+P037,"Mạng máy tính cho phép nhiều thiết bị kết nối và trao đổi dữ liệu.","Hệ thống mạng giúp các thiết bị liên kết và truyền nhận thông tin.",word_change,1,manual,Replace related words
+P038,"Ứng dụng di động ngày càng phổ biến trong cuộc sống hàng ngày.","Phần mềm trên điện thoại ngày càng được sử dụng rộng rãi trong sinh hoạt thường nhật.",word_change,1,manual,Replace related words
+P039,"Thuật toán là tập hợp các bước để giải quyết một bài toán.","Algorithm là chuỗi thao tác nhằm tìm lời giải cho một vấn đề.",word_change,1,manual,Replace related words
+P040,"Hệ thống thông tin hỗ trợ quá trình quản lý và ra quyết định.","Information System giúp công tác điều hành và đưa ra quyết định hiệu quả hơn.",word_change,1,manual,Replace related words
+P041,"Công nghệ số đang làm thay đổi phương thức học tập và làm việc.","Kỹ thuật số đang biến đổi cách thức học hành và công tác.",word_change,1,manual,Replace related words
+P042,"Xử lý dữ liệu là một bước quan trọng trong phân tích thông tin.","Việc xử lý thông tin là công đoạn thiết yếu khi phân tích dữ liệu.",word_change,1,manual,Replace related words
+P043,"Hệ thống gợi ý giúp người dùng tìm kiếm sản phẩm phù hợp.","Recommendation System hỗ trợ khách hàng lựa chọn mặt hàng thích hợp.",word_change,1,manual,Replace related words
+P044,"Ngôn ngữ lập trình được sử dụng để xây dựng các ứng dụng phần mềm.","Programming Language là công cụ để phát triển những chương trình máy tính.",word_change,1,manual,Replace related words
+P045,"Công nghệ trí tuệ nhân tạo đang được nghiên cứu và phát triển rộng rãi.","Lĩnh vực AI đang được tìm hiểu và mở rộng ứng dụng trên nhiều phương diện.",word_change,1,manual,Replace related words
+P046,"Máy tính có khả năng xử lý lượng lớn dữ liệu trong thời gian ngắn.","Thiết bị máy tính có thể phân tích khối lượng thông tin lớn trong thời gian ngắn.",word_change,1,manual,Replace related words
+P047,"Trí tuệ nhân tạo được ứng dụng trong lĩnh vực y tế.","AI được triển khai trong ngành chăm sóc sức khỏe.",word_change,1,manual,Replace related words
+P048,"Internet giúp con người trao đổi thông tin nhanh chóng.","Mạng toàn cầu tạo điều kiện để mọi người liên lạc và chia sẻ dữ liệu tức thời.",word_change,1,manual,Replace related words
+P049,"Dữ liệu là tài nguyên quan trọng trong nền kinh tế số.","Thông tin đóng vai trò như nguồn lực thiết yếu của nền kinh tế kỹ thuật số.",word_change,1,manual,Replace related words
+P050,"Phần mềm giúp tự động hóa nhiều công việc trong doanh nghiệp.","Các chương trình máy tính hỗ trợ doanh nghiệp thực hiện nhiều nhiệm vụ một cách tự động.",word_change,1,manual,Replace related words
+
+P051,"Trí tuệ nhân tạo đang góp phần thay đổi phương thức giảng dạy truyền thống.","Nhờ sự phát triển của AI, hoạt động dạy và học hiện nay đang có nhiều chuyển biến so với trước đây.",paraphrase,1,manual,Same meaning with different sentence structure
+P052,"Internet giúp con người tiếp cận nguồn thông tin phong phú trên toàn thế giới.","Thông qua mạng Internet, người dùng có thể tìm kiếm kiến thức từ nhiều nguồn trên phạm vi toàn cầu.",paraphrase,1,manual,Same meaning with different sentence structure
+P053,"Học máy cho phép hệ thống cải thiện hiệu suất dựa trên dữ liệu được cung cấp.","Khi được tiếp xúc với dữ liệu, máy tính có thể tự điều chỉnh để nâng cao khả năng thực hiện nhiệm vụ nhờ kỹ thuật học máy.",paraphrase,1,manual,Same meaning with different sentence structure
+P054,"Dữ liệu lớn hỗ trợ doanh nghiệp phân tích hành vi khách hàng và đưa ra chiến lược kinh doanh phù hợp.","Bằng cách khai thác khối lượng thông tin lớn, doanh nghiệp có thể hiểu rõ hơn nhu cầu người mua và xây dựng kế hoạch kinh doanh hiệu quả.",paraphrase,1,manual,Same meaning with different sentence structure
+P055,"An toàn thông tin giúp bảo vệ dữ liệu trước các hành vi truy cập trái phép.","Việc đảm bảo bảo mật thông tin nhằm ngăn chặn những đối tượng không được cấp quyền tiếp cận dữ liệu.",paraphrase,1,manual,Same meaning with different sentence structure
+P056,"Công nghệ điện toán đám mây cho phép người dùng lưu trữ dữ liệu trên các máy chủ từ xa.","Thay vì chỉ lưu thông tin trên máy tính cá nhân, người dùng có thể sử dụng dịch vụ đám mây để bảo quản dữ liệu trực tuyến.",paraphrase,1,manual,Same meaning with different sentence structure
+P057,"Robot được sử dụng để hỗ trợ con người trong những công việc có mức độ nguy hiểm cao.","Trong các môi trường làm việc rủi ro, máy móc tự động có thể thay thế con người thực hiện một số nhiệm vụ nguy hiểm.",paraphrase,1,manual,Same meaning with different sentence structure
+P058,"Thị giác máy tính giúp máy móc nhận biết và phân tích nội dung hình ảnh.","Nhờ công nghệ phân tích hình ảnh, máy tính có thể xác định những đối tượng xuất hiện trong ảnh hoặc video.",paraphrase,1,manual,Same meaning with different sentence structure
+P059,"Cơ sở dữ liệu có chức năng lưu trữ và tổ chức thông tin để thuận tiện cho việc truy xuất.","Thông tin được sắp xếp trong hệ quản trị dữ liệu nhằm giúp quá trình tìm kiếm và sử dụng trở nên dễ dàng hơn.",paraphrase,1,manual,Same meaning with different sentence structure
+P060,"Mạng máy tính tạo điều kiện cho các thiết bị trao đổi dữ liệu với nhau.","Khi được kết nối thành mạng, nhiều thiết bị có thể gửi và nhận thông tin trong cùng một hệ thống.",paraphrase,1,manual,Same meaning with different sentence structure
+P061,"Các ứng dụng di động giúp người dùng thực hiện nhiều hoạt động thông qua điện thoại thông minh.","Điện thoại thông minh ngày càng trở nên hữu ích nhờ những phần mềm hỗ trợ học tập, làm việc và giải trí.",paraphrase,1,manual,Same meaning with different sentence structure
+P062,"Thuật toán mô tả trình tự các bước cần thực hiện để giải quyết một vấn đề.","Muốn xử lý một bài toán, chúng ta cần xác định quy trình gồm những thao tác được sắp xếp theo thứ tự.",paraphrase,1,manual,Same meaning with different sentence structure
+P063,"Hệ thống thông tin cung cấp dữ liệu cần thiết cho hoạt động quản lý.","Các nhà quản lý có thể dựa vào thông tin do hệ thống cung cấp để điều hành tổ chức và lựa chọn phương án phù hợp.",paraphrase,1,manual,Same meaning with different sentence structure
+P064,"Công nghệ số đang tác động mạnh mẽ đến cách con người học tập và làm việc.","Sự phát triển của các công cụ kỹ thuật số khiến phương thức làm việc cũng như học tập của con người thay đổi đáng kể.",paraphrase,1,manual,Same meaning with different sentence structure
+P065,"Xử lý dữ liệu giúp chuyển đổi dữ liệu thô thành thông tin có ích.","Thông qua các thao tác làm sạch và biến đổi, dữ liệu ban đầu có thể trở thành nguồn thông tin phục vụ phân tích.",paraphrase,1,manual,Same meaning with different sentence structure
+P066,"Hệ thống gợi ý phân tích sở thích của người dùng để đề xuất sản phẩm phù hợp.","Dựa trên hành vi và lựa chọn trước đó của khách hàng, nền tảng có thể giới thiệu những mặt hàng mà họ có khả năng quan tâm.",paraphrase,1,manual,Same meaning with different sentence structure
+P067,"Ngôn ngữ lập trình cho phép lập trình viên mô tả các chỉ dẫn để máy tính thực hiện.","Thông qua những câu lệnh được viết theo một ngôn ngữ nhất định, con người có thể yêu cầu máy tính thực hiện công việc.",paraphrase,1,manual,Same meaning with different sentence structure
+P068,"Trí tuệ nhân tạo có khả năng hỗ trợ tự động hóa nhiều quy trình trong doanh nghiệp.","Nhiều hoạt động vốn cần con người thực hiện có thể được máy móc đảm nhiệm nhờ các giải pháp AI.",paraphrase,1,manual,Same meaning with different sentence structure
+P069,"Máy tính có thể xử lý thông tin với tốc độ cao nhờ khả năng tính toán.","Những phép tính phức tạp được thiết bị điện tử thực hiện trong khoảng thời gian rất ngắn.",paraphrase,1,manual,Same meaning with different sentence structure
+P070,"AI đang được ứng dụng để hỗ trợ bác sĩ trong quá trình chẩn đoán bệnh.","Trong lĩnh vực y tế, các công cụ trí tuệ nhân tạo có thể phân tích dữ liệu nhằm giúp nhân viên y tế đưa ra nhận định về tình trạng bệnh.",paraphrase,1,manual,Same meaning with different sentence structure
+P071,"Internet giúp mọi người kết nối và chia sẻ thông tin dù ở những địa điểm khác nhau.","Khoảng cách địa lý không còn là trở ngại lớn đối với việc trao đổi thông tin khi con người sử dụng mạng Internet.",paraphrase,1,manual,Same meaning with different sentence structure
+P072,"Dữ liệu đóng vai trò nền tảng trong quá trình phát triển các ứng dụng trí tuệ nhân tạo.","Để xây dựng và huấn luyện mô hình AI, việc thu thập nguồn dữ liệu phù hợp là một yêu cầu quan trọng.",paraphrase,1,manual,Same meaning with different sentence structure
+P073,"Phần mềm quản lý giúp doanh nghiệp theo dõi và tổ chức hoạt động kinh doanh.","Nhờ các chương trình quản trị, doanh nghiệp có thể kiểm soát công việc và nắm bắt tình hình vận hành thuận tiện hơn.",paraphrase,1,manual,Same meaning with different sentence structure
+P074,"Học trực tuyến tạo điều kiện cho người học tiếp cận kiến thức thông qua Internet.","Người học có thể tham gia các khóa học và nghiên cứu tài liệu từ xa bằng những nền tảng giáo dục trực tuyến.",paraphrase,1,manual,Same meaning with different sentence structure
+P075,"Bảo mật dữ liệu giúp hạn chế nguy cơ thông tin cá nhân bị đánh cắp.","Việc áp dụng các biện pháp bảo vệ thông tin góp phần ngăn chặn hành vi chiếm đoạt dữ liệu riêng tư của người dùng.",paraphrase,1,manual,Same meaning with different sentence structure
+
+P076,"Trí tuệ nhân tạo đang được ứng dụng rộng rãi trong giáo dục.","Việt Nam có nhiều di tích lịch sử gắn liền với quá trình dựng nước và giữ nước.",unrelated,0,manual,Different topics
+P077,"Học máy cho phép máy tính học từ dữ liệu để cải thiện hiệu suất.","Cây xanh đóng vai trò quan trọng trong việc điều hòa không khí và bảo vệ môi trường.",unrelated,0,manual,Different topics
+P078,"Dữ liệu lớn hỗ trợ doanh nghiệp phân tích hành vi khách hàng.","Bóng đá là môn thể thao đồng đội được nhiều người yêu thích trên thế giới.",unrelated,0,manual,Different topics
+P079,"Internet giúp con người trao đổi thông tin trên phạm vi toàn cầu.","Quá trình quang hợp giúp cây xanh chuyển đổi năng lượng ánh sáng thành năng lượng hóa học.",unrelated,0,manual,Different topics
+P080,"Robot có thể thực hiện các nhiệm vụ nguy hiểm thay cho con người.","Ẩm thực miền Trung nổi tiếng với nhiều món ăn có hương vị đậm đà và cay nồng.",unrelated,0,manual,Different topics
+P081,"Cơ sở dữ liệu được dùng để lưu trữ và quản lý thông tin.","Trái Đất quay quanh Mặt Trời theo quỹ đạo gần hình elip.",unrelated,0,manual,Different topics
+P082,"An toàn thông tin giúp bảo vệ dữ liệu trên môi trường mạng.","Âm nhạc cổ điển thường sử dụng nhiều nhạc cụ trong một dàn nhạc giao hưởng.",unrelated,0,manual,Different topics
+P083,"Điện toán đám mây hỗ trợ lưu trữ dữ liệu trực tuyến.","Nước biển có độ mặn cao do chứa nhiều muối hòa tan.",unrelated,0,manual,Different topics
+P084,"Thị giác máy tính cho phép máy tính phân tích hình ảnh.","Các vận động viên cần rèn luyện thể lực thường xuyên để nâng cao thành tích thi đấu.",unrelated,0,manual,Different topics
+P085,"Thuật toán là một tập hợp các bước giải quyết bài toán.","Lịch sử văn học Việt Nam ghi nhận sự phát triển của nhiều thể loại thơ ca.",unrelated,0,manual,Different topics
+P086,"Hệ thống thông tin hỗ trợ hoạt động quản lý trong tổ chức.","Các hành tinh trong Hệ Mặt Trời có đặc điểm về kích thước và thành phần khác nhau.",unrelated,0,manual,Different topics
+P087,"Công nghệ số đang thay đổi phương thức học tập và làm việc.","Nông nghiệp hữu cơ hướng đến việc hạn chế sử dụng hóa chất tổng hợp trong sản xuất.",unrelated,0,manual,Different topics
+P088,"Xử lý ngôn ngữ tự nhiên giúp máy tính hiểu văn bản của con người.","Bệnh sốt xuất huyết thường lây truyền qua vết đốt của muỗi mang virus.",unrelated,0,manual,Different topics
+P089,"Hệ thống gợi ý đề xuất sản phẩm dựa trên sở thích người dùng.","Kiến trúc cổ điển Hy Lạp có nhiều công trình sử dụng hệ thống cột đặc trưng.",unrelated,0,manual,Different topics
+P090,"Ngôn ngữ lập trình được dùng để xây dựng phần mềm.","Đại dương chiếm phần lớn diện tích bề mặt Trái Đất và chứa nhiều hệ sinh thái.",unrelated,0,manual,Different topics
+P091,"Trí tuệ nhân tạo có thể hỗ trợ phân tích dữ liệu trong doanh nghiệp.","Kỹ thuật trồng lúa nước đã gắn bó lâu đời với đời sống của người dân Việt Nam.",unrelated,0,manual,Different topics
+P092,"Mạng máy tính cho phép các thiết bị kết nối và trao đổi dữ liệu.","Các loại vitamin cần thiết cho quá trình trao đổi chất và duy trì sức khỏe con người.",unrelated,0,manual,Different topics
+P093,"Ứng dụng di động hỗ trợ người dùng thực hiện nhiều công việc.","Nghệ thuật hội họa sử dụng màu sắc và đường nét để thể hiện cảm xúc của người nghệ sĩ.",unrelated,0,manual,Different topics
+P094,"Học sâu sử dụng mạng nơ-ron nhân tạo để xử lý dữ liệu.","Núi lửa hình thành khi vật chất nóng chảy từ bên trong Trái Đất phun lên bề mặt.",unrelated,0,manual,Different topics
+P095,"Công nghệ AI đang được nghiên cứu trong lĩnh vực y tế.","Các triều đại phong kiến Việt Nam đã để lại nhiều dấu ấn trong lịch sử dân tộc.",unrelated,0,manual,Different topics
+P096,"Phần mềm giúp tự động hóa các hoạt động trong doanh nghiệp.","Nhiệt độ không khí thay đổi theo mùa và điều kiện khí hậu của từng khu vực.",unrelated,0,manual,Different topics
+P097,"Phân tích dữ liệu hỗ trợ quá trình ra quyết định.","Các loài chim di cư thường di chuyển đến vùng có điều kiện sinh sống thuận lợi hơn.",unrelated,0,manual,Different topics
+P098,"Công nghệ nhận dạng giọng nói chuyển lời nói thành văn bản.","Nghề dệt truyền thống sử dụng sợi tự nhiên để tạo ra các sản phẩm vải.",unrelated,0,manual,Different topics
+P099,"Hệ thống phát hiện đạo văn giúp xác định nội dung trùng lặp giữa các tài liệu.","Quá trình hình thành mưa bắt đầu khi hơi nước ngưng tụ thành những giọt nước trong khí quyển.",unrelated,0,manual,Different topics
+P100,"Các mô hình ngôn ngữ lớn có thể tạo ra văn bản theo yêu cầu của người dùng.","Việc bảo tồn đa dạng sinh học góp phần duy trì sự cân bằng của các hệ sinh thái tự nhiên.",unrelated,0,manual,Different topics
