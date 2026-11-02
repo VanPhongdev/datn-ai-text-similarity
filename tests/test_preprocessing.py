@@ -1,37 +1,69 @@
-from plagiarism_checker.preprocessing import preprocess_text
+
+import pytest
+
+from plagiarism_checker.preprocessing import (
+    normalize_text,
+    split_sentences,
+    tokenize_words,
+    preprocess_text,
+)
 
 
-sample = """
-Trí tuệ nhân tạo đang phát triển rất nhanh.
-Các ứng dụng AI được sử dụng trong nhiều lĩnh vực.
-"""
+def test_normalize_text():
+    text = "  Trí tuệ    nhân tạo   "
+    assert normalize_text(text) == "Trí tuệ nhân tạo"
 
-result = preprocess_text(sample)
 
-print("Văn bản gốc:")
-print(result["original_text"])
+def test_normalize_text_unicode():
+    text = "Trí tuệ nhân tạo"
+    result = normalize_text(text)
+    assert result == "Trí tuệ nhân tạo"
 
-print("\nVăn bản chuẩn hóa:")
-print(result["normalized_text"])
 
-print("\nDanh sách câu:")
-for sentence in result["sentences"]:
-    print("-", sentence)
+def test_normalize_text_invalid_type():
+    with pytest.raises(TypeError):
+        normalize_text(123)
 
-print("\nKết quả tách từ:")
-for tokens in result["tokenized_sentences"]:
-    print(tokens)
 
-test_cases = [
-    "",
-    "   Trí tuệ    nhân tạo   ",
-    "AI rất hữu ích! AI đang phát triển?",
-    "Ứng dụng trí tuệ nhân tạo trong giáo dục."
-]
+def test_split_sentences():
+    text = "AI đang phát triển. Công nghệ rất hữu ích."
+    result = split_sentences(text)
+    assert len(result) == 2
 
-for i, text in enumerate(test_cases, start=1):
-    print(f"\n--- Test {i} ---")
-    result = preprocess_text(text)
-    print("Normalized:", result["normalized_text"])
-    print("Sentences:", result["sentences"])
-    print("Tokens:", result["tokenized_sentences"])
+
+def test_split_sentences_empty():
+    assert split_sentences("") == []
+
+
+def test_tokenize_words():
+    result = tokenize_words("trí tuệ nhân tạo")
+    assert isinstance(result, list)
+    assert len(result) > 0
+
+
+def test_tokenize_words_empty():
+    assert tokenize_words("") == []
+
+
+def test_preprocess_text_structure():
+    result = preprocess_text(
+        "Trí tuệ nhân tạo đang phát triển."
+    )
+
+    assert "original_text" in result
+    assert "normalized_text" in result
+    assert "sentences" in result
+    assert "tokenized_sentences" in result
+
+
+def test_preprocess_text_empty():
+    result = preprocess_text("")
+
+    assert result["normalized_text"] == ""
+    assert result["sentences"] == []
+    assert result["tokenized_sentences"] == []
+
+
+def test_preprocess_text_invalid_type():
+    with pytest.raises(TypeError):
+        preprocess_text(None)
