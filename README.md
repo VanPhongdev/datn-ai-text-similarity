@@ -1,26 +1,75 @@
-# ĐỒ ÁN TỐT NGHIỆP
-## Đề tài: Xây dựng hệ thống dựa trên AI phục vụ đánh giá mức độ trùng lặp văn bản
+# Đồ án tốt nghiệp
 
-### 1. Tiền xử lý văn bản
+## Hệ thống đánh giá mức độ trùng lặp văn bản tiếng Việt
 
-Module `preprocessing.py` thực hiện chuẩn hóa Unicode theo NFC, chuẩn hóa khoảng trắng, tách câu và tách từ tiếng Việt bằng thư viện Underthesea. Kết quả tiền xử lý bao gồm văn bản gốc, văn bản đã chuẩn hóa, danh sách câu và danh sách token.
+Ứng dụng thử nghiệm hai phương pháp so khớp văn bản: TF-IDF cho tương đồng từ vựng và Sentence-BERT cho tương đồng ngữ nghĩa. Kết quả được hiển thị riêng theo từng phương pháp và có thể xem thêm xếp hạng kết hợp.
 
-### 2. So khớp từ vựng bằng TF-IDF
+## Chức năng hiện có
 
-Xây dựng module `lexical_matching.py` sử dụng TF-IDF để biểu diễn văn bản dưới dạng vector và Cosine Similarity để tính mức độ tương đồng. Hệ thống hỗ trợ so sánh văn bản đầu vào với tập văn bản tham chiếu, sắp xếp kết quả theo độ tương đồng và trả về các kết quả phù hợp nhất.
+### Tiền xử lý
 
-### 3. Thực nghiệm và kiểm thử
+Module `src/plagiarism_checker/preprocessing.py` chuẩn hóa Unicode NFC và khoảng trắng, tách câu và tách từ tiếng Việt bằng Underthesea.
 
-Xây dựng dataset gồm 100 cặp văn bản thuộc 4 nhóm: sao chép trực tiếp, thay đổi từ ngữ, diễn đạt lại và không liên quan. Tiến hành đánh giá bằng Accuracy, Precision, Recall, F1-score và Confusion Matrix; đồng thời thử nghiệm nhiều ngưỡng tương đồng và thực hiện đánh giá trên tập dữ liệu chia theo tỷ lệ 80/20.
+### So khớp TF-IDF
 
-### 4. Tích hợp giao diện
+Module `src/plagiarism_checker/lexical_matching.py` dùng TF-IDF và Cosine Similarity để xếp hạng văn bản tham chiếu theo độ tương đồng từ vựng.
 
-Tích hợp phương pháp TF-IDF vào ứng dụng Streamlit, cho phép nhập văn bản, xem kết quả tiền xử lý, kiểm tra mức độ tương đồng và hiển thị danh sách văn bản tham chiếu có điểm tương đồng cao.
+### So khớp Sentence-BERT
 
-### 5. Kết quả đạt được
+Module `src/plagiarism_checker/semantic_matching.py` dùng model đa ngôn ngữ `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` để mã hóa câu thành embedding 384 chiều. Embedding được chuẩn hóa L2; tích vô hướng giữa các vector chuẩn hóa được dùng làm Cosine Similarity. Matcher hỗ trợ so khớp với kho tham chiếu và lấy Top-K kết quả.
 
-- Hoàn thành các module tiền xử lý, đọc dữ liệu và so khớp từ vựng.
-- Triển khai thành công TF-IDF kết hợp Cosine Similarity.
-- Hoàn thành thực nghiệm trên 100 cặp văn bản. Kết quả đánh giá 80/20 đạt Accuracy 0.80, Precision 1.00, Recall 0.7333 và F1-score 0.8462.
-- Hoàn thành tích hợp thuật toán vào giao diện Streamlit.
-- Kiểm thử thành
+### Kết hợp kết quả
+
+Module `src/plagiarism_checker/hybrid_matching.py` kết hợp điểm TF-IDF và Sentence-BERT theo trọng số điều chỉnh được trên Streamlit. Mặc định hai phương pháp có trọng số 50/50. Điểm kết hợp phục vụ xếp hạng thử nghiệm, không phải xác suất đạo văn.
+
+### Lưu và tái sử dụng embedding
+
+Các tham chiếu trong `data/experimental/text_pairs.csv` được đồng bộ vào SQLite dưới dạng phiên bản tài liệu và đoạn tham chiếu. Embedding float32 được lưu trong bảng `vector_nhung`. Khi khởi động, ứng dụng tạo embedding còn thiếu rồi đọc vector đã lưu để tái sử dụng.
+
+## Cài đặt và chạy
+
+```bash
+python -m venv .venv
+```
+
+Kích hoạt môi trường ảo, sau đó cài phụ thuộc và chạy ứng dụng:
+
+```bash
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+Lần đầu chạy, Sentence-BERT cần tải model từ Hugging Face nếu model chưa có trong cache. Ứng dụng khởi tạo schema SQLite và lưu dữ liệu vào `storage/app.db`.
+
+## Kiểm thử
+
+Chạy các test cho matcher semantic và lưu trữ SQLite:
+
+```bash
+pytest tests/test_semantic_matching.py tests/test_semantic_storage.py
+```
+
+Test hiện bao gồm embedding, chuẩn hóa vector, xếp hạng/Top-K, đầu vào rỗng hoặc không hợp lệ và vòng lưu-đọc embedding SQLite. Luồng giao diện Streamlit cũng đã được chạy bằng AppTest với kết quả TF-IDF và Sentence-BERT cùng hiển thị.
+
+## Đánh giá
+
+### Bộ dữ liệu nội bộ
+
+`data/experimental/text_pairs.csv` gồm 100 cặp do nhóm tự xây dựng, chia thành bốn nhóm: sao chép trực tiếp, thay đổi từ ngữ, diễn đạt lại và không liên quan. Đây là dữ liệu thử nghiệm nội bộ; các kết quả trên bộ này chưa đại diện cho hiệu năng trên tài liệu thực tế.
+
+Kết quả TF-IDF 80/20 trước đó được lưu tại `data/experimental/independent_test_results.csv`: Accuracy 0.80, Precision 1.00, Recall 0.7333, F1 0.8462. Cần đọc kết quả này trong phạm vi bộ dữ liệu nhỏ và cách chia cặp hiện tại.
+
+### Benchmark ViePAWS
+
+Script `scripts/evaluate_viepaws.py` đánh giá nhận diện paraphrase trên benchmark tiếng Việt ViePAWS. Script chọn ngưỡng trên split dev (1.106 cặp) và báo cáo trên split test độc lập (1.096 cặp). Nếu chưa có dữ liệu trong `storage/benchmark_cache/`, script tải các split dev/test từ [ViePAWS trên Hugging Face](https://huggingface.co/datasets/ngwgsang/ViePAWS). Kết quả được ghi vào `data/experimental/viepaws_results.csv`.
+
+| Phương pháp | Trọng số TF-IDF | Accuracy | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|---:|
+| TF-IDF | — | 0.5356 | 0.5185 | 0.9487 | 0.6706 |
+| Sentence-BERT | — | 0.7391 | 0.6976 | 0.8407 | 0.7625 |
+| Hybrid | 0.50 | 0.6223 | 0.5759 | 0.9176 | 0.7076 |
+| Hybrid, trọng số chọn trên dev | 0.00 | 0.7391 | 0.6976 | 0.8407 | 0.7625 |
+
+ViePAWS gồm các cặp câu tiếng Việt được xây dựng từ Wikipedia, có bước lọc đối kháng và xác minh thủ công. Đây là benchmark paraphrase identification, không phải bộ dữ liệu đạo văn; kết quả không thể diễn giải trực tiếp thành độ chính xác phát hiện đạo văn. Dataset card hiện không nêu rõ giấy phép phân phối. Hãy trích dẫn nguồn và kiểm tra điều khoản trước khi phân phối dữ liệu. Bài báo: [A Large-Scale Benchmark for Vietnamese Sentence Paraphrases, Findings of NAACL 2025](https://aclanthology.org/2025.findings-naacl.59/).
+
+Trên ViePAWS, hybrid 50/50 chưa vượt Sentence-BERT. Trọng số 0.00 được chọn khi tối ưu F1 trên dev trong lưới trọng số đã thử; đây không phải bằng chứng TF-IDF không hữu ích cho phát hiện sao chép trực tiếp. Cần thêm dữ liệu đạo văn tiếng Việt có nhãn và tài liệu dài để chọn ngưỡng/trọng số phù hợp với mục tiêu đồ án.
