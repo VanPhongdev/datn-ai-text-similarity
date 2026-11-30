@@ -1,0 +1,276 @@
+
+from functools import lru_cache
+
+import numpy as np
+from sentence_transformers import SentenceTransformer
+
+from plagiarism_checker.preprocessing import normalize_text
+
+
+# ==============================
+# CẤU HÌNH MÔ HÌNH
+# ==============================
+
+MODEL_NAME = (
+    "sentence-transformers/"
+    "paraphrase-multilingual-MiniLM-L12-v2"
+)
+MODEL_REVISION = "main"
+
+EMBEDDING_DIMENSION = 384
+
+
+# ==============================
+# KHỞI TẠO SENTENCE-BERT
+# ==============================
+
+@lru_cache(maxsize=1)
+def load_semantic_model():
+    """
+    Tải mô hình Sentence-BERT một lần.
+    """
+
+    model = SentenceTransformer(MODEL_NAME, revision=MODEL_REVISION)
+
+    dimension = model.get_embedding_dimension()
+
+    if dimension != EMBEDDING_DIMENSION:
+        raise RuntimeError(
+            f"Số chiều embedding không hợp lệ: {dimension}"
+        )
+
+    return model
+
+
+# ==============================
+# SEMANTIC MATCHER
+# ==============================
+
+class SentenceBertMatcher:
+    """
+    Bộ so khớp ngữ nghĩa sử dụng Sentence-BERT
+    kết hợp Cosine Similarity.
+    """
+
+    def __init__(self):
+        self.model = load_semantic_model()
+        self.reference_embeddings = None
+        self.valid_indices = []
+        self.is_fitted = False
+
+    def encode(self, texts: list[str]) -> np.ndarray:
+        """
+        Chuyển danh sách văn bản thành vector embedding.
+
+        Sử dụng văn bản tự nhiên đã chuẩn hóa Unicode.
+        Không sử dụng token hóa của TF-IDF.
+        """
+
+        if not isinstance(texts, list):
+            raise TypeError("texts phải là danh sách")
+
+        if not all(isinstance(text, str) for text in texts):
+            raise TypeError("Các văn bản phải là chuỗi")
+
+        normalized_texts = [
+            normalize_text(text)
+            for text in texts
+        ]
+
+        if any(not text for text in normalized_texts):
+            raise ValueError(
+                "Danh sách chứa văn bản rỗng."
+            )
+
+        if not normalized_texts:
+            return np.empty(
+                (0, EMBEDDING_DIMENSION),
+                dtype=np.float32
+            )
+
+        embeddings = self.model.encode(
+            normalized_texts,
+            batch_size=32,
+            convert_to_numpy=True,
+            normalize_embeddings=True,
+            show_progress_bar=False
+        )
+
+        embeddings = np.asarray(
+            embeddings,
+            dtype=np.float32
+        )
+
+        return embeddings
+
+    def fit(self, reference_texts: list[str]):
+        """
+        Mã hóa toàn bộ văn bản tham chiếu.
+
+        Mỗi đoạn tham chiếu chỉ cần mã hóa một lần
+        trong quá trình khởi tạo matcher.
+        """
+
+        if not isinstance(reference_texts, list):
+            raise TypeError(
+                "reference_texts phải là danh sách"
+            )
+
+        if not all(
+            isinstance(text, str)
+            for text in reference_texts
+        ):
+            raise TypeError(
+                "Các văn bản tham chiếu phải là chuỗi"
+            )
+
+        self.valid_indices = [
+            index
+            for index, text in enumerate(reference_texts)
+            if normalize_text(text)
+        ]
+
+        self.reference_embeddings = None
+
+        if self.valid_indices:
+
+            valid_references = [
+                reference_texts[index]
+                for index in self.valid_indices
+            ]
+
+            self.reference_embeddings = self.encode(
+                valid_references
+            )
+
+        self.is_fitted = True
+
+        return self
+
+    def fit_from_embeddings(
+        self,
+        reference_indices: list[int],
+        embeddings: np.ndarray,
+    ):
+        """Load cached reference vectors without encoding the corpus again."""
+        if not isinstance(reference_indices, list):
+            raise TypeError("reference_indices phải là danh sách")
+        if any(
+            not isinstance(index, int) or isinstance(index, bool) or index < 0
+            for index in reference_indices
+        ):
+            raise ValueError("reference_indices phải chứa số nguyên không âm")
+        if len(set(reference_indices)) != len(reference_indices):
+            raise ValueError("reference_indices không được trùng nhau")
+
+        matrix = np.asarray(embeddings, dtype=np.float32)
+        expected_shape = (len(reference_indices), EMBEDDING_DIMENSION)
+        if matrix.shape != expected_shape:
+            raise ValueError(
+                f"Kích thước embedding không hợp lệ: {matrix.shape}; "
+                f"cần {expected_shape}"
+            )
+        if not np.all(np.isfinite(matrix)):
+            raise ValueError("Embedding chứa giá trị không hợp lệ")
+        if len(matrix) and not np.allclose(
+            np.linalg.norm(matrix, axis=1), 1.0, atol=1e-4
+        ):
+            raise ValueError("Embedding tham chiếu phải chuẩn hóa L2")
+
+        self.valid_indices = list(reference_indices)
+        self.reference_embeddings = matrix.copy()
+        self.is_fitted = True
+        return self
+
+    def match(
+        self,
+        input_text: str,
+        top_k: int | None = None
+    ) -> list[dict]:
+        """
+        So sánh văn bản đầu vào với toàn bộ
+        văn bản tham chiếu bằng Cosine Similarity.
+        """
+
+        if not self.is_fitted:
+            raise RuntimeError(
+                "Cần gọi fit() trước khi sử dụng match()"
+            )
+
+        if not isinstance(input_text, str):
+            raise TypeError(
+                "input_text phải là chuỗi"
+            )
+
+        if top_k is not None and (
+            not isinstance(top_k, int)
+            or isinstance(top_k, bool)
+            or top_k < 1
+        ):
+            raise ValueError(
+                "top_k phải là số nguyên lớn hơn hoặc bằng 1"
+            )
+
+        if (
+            not normalize_text(input_text)
+            or self.reference_embeddings is None
+        ):
+            return []
+
+        input_embedding = self.encode(
+            [input_text]
+        )[0]
+
+        # Các vector đã chuẩn hóa L2.
+        # Tích vô hướng chính là Cosine Similarity.
+        similarities = np.dot(
+            self.reference_embeddings,
+            input_embedding
+        )
+
+        results = []
+
+        for index, score in zip(
+            self.valid_indices,
+            similarities
+        ):
+            score = float(
+                np.clip(score, -1.0, 1.0)
+            )
+
+            results.append({
+                "reference_index": index,
+                "similarity_score": score,
+                "similarity_percentage": round(
+                    score * 100, 2
+                )
+            })
+
+        results.sort(
+            key=lambda item: item["similarity_score"],
+            reverse=True
+        )
+
+        if top_k is not None:
+            results = results[:top_k]
+
+        return results
+
+
+def calculate_semantic_similarity(
+    input_text: str,
+    reference_texts: list[str],
+    top_k: int | None = None
+) -> list[dict]:
+    """
+    Hàm tiện ích: khởi tạo mô hình,
+    mã hóa tập tham chiếu và thực hiện so sánh.
+    """
+
+    matcher = SentenceBertMatcher()
+    matcher.fit(reference_texts)
+
+    return matcher.match(
+        input_text,
+        top_k=top_k
+    )

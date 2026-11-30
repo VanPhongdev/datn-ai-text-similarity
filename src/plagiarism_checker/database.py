@@ -1,10 +1,35 @@
 import sqlite3
 from pathlib import Path
+from contextlib import contextmanager
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 DATABASE_PATH = PROJECT_ROOT / "storage" / "app.db"
+SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 
+
+def initialize_schema() -> None:
+    """Create the application tables if they have not been initialized."""
+    connection = get_connection()
+    try:
+        connection.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+    finally:
+        connection.close()
+
+@contextmanager
+def managed_connection():
+    connection = get_connection()
+
+    try:
+        yield connection
+        connection.commit()
+
+    except Exception:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()
 
 def get_connection() -> sqlite3.Connection:
     DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
