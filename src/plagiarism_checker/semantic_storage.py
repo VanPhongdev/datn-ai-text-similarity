@@ -129,9 +129,9 @@ def save_reference_embedding(ma_doan, vector):
             )
 
 
-def get_reference_embeddings():
+def get_reference_catalog() -> list[dict]:
     """
-    Lấy embedding của các đoạn tham chiếu
+    Lấy đầy đủ thông tin tài liệu, phiên bản, đoạn và vector nhúng
     thuộc đúng mô hình đang sử dụng.
     """
 
@@ -141,7 +141,12 @@ def get_reference_embeddings():
             """
             SELECT
                 dt.ma_doan,
+                pbt.ma_phien_ban_tai_lieu,
+                tlt.ma_tai_lieu,
                 tlt.tieu_de,
+                pbt.so_phien_ban,
+                pbt.hash_noi_dung,
+                dt.noi_dung_goc,
                 dt.noi_dung_chuan_hoa,
                 vn.so_chieu,
                 vn.du_lieu_vector,
@@ -176,10 +181,23 @@ def get_reference_embeddings():
             )
         ).fetchall()
 
-    results = []
+    catalog = []
 
     for row in rows:
-        ma_doan, reference_key, content, dimension, blob, fmt, normalized = row
+        (
+            ma_doan,
+            ma_phien_ban_tai_lieu,
+            ma_tai_lieu,
+            reference_key,
+            so_phien_ban,
+            hash_noi_dung,
+            noi_dung_goc,
+            content,
+            dimension,
+            blob,
+            _fmt,
+            _normalized,
+        ) = row
 
         vector = blob_to_vector(
             blob,
@@ -195,11 +213,32 @@ def get_reference_embeddings():
                 f"Vector của đoạn {ma_doan} chưa chuẩn hóa L2."
             )
 
-        results.append({
+        catalog.append({
             "ma_doan": ma_doan,
+            "ma_phien_ban_tai_lieu": ma_phien_ban_tai_lieu,
+            "ma_tai_lieu": ma_tai_lieu,
             "reference_key": reference_key,
+            "so_phien_ban": so_phien_ban,
+            "hash_noi_dung": hash_noi_dung or "",
+            "noi_dung_goc": noi_dung_goc,
             "noi_dung_chuan_hoa": content,
-            "embedding": vector
+            "embedding": vector,
         })
 
-    return results
+    return catalog
+
+
+def get_reference_embeddings():
+    """
+    Lấy embedding của các đoạn tham chiếu
+    thuộc đúng mô hình đang sử dụng.
+    """
+    return [
+        {
+            "ma_doan": row["ma_doan"],
+            "reference_key": row["reference_key"],
+            "noi_dung_chuan_hoa": row["noi_dung_chuan_hoa"],
+            "embedding": row["embedding"],
+        }
+        for row in get_reference_catalog()
+    ]

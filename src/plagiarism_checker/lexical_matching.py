@@ -68,19 +68,8 @@ class TfidfLexicalMatcher:
         self.is_fitted = True
         return self
 
-    def match(
-        self,
-        input_text: str,
-        top_k: int | None = None
-    ) -> list[dict]:
-        """So sánh văn bản đầu vào với toàn bộ văn bản tham chiếu."""
-
-        if not self.is_fitted:
-            raise RuntimeError("Cần gọi fit() trước khi sử dụng match()")
-
-        if not isinstance(input_text, str):
-            raise TypeError("input_text phải là chuỗi")
-
+    @staticmethod
+    def _validate_top_k(top_k: int | None):
         if top_k is not None and (
             not isinstance(top_k, int)
             or isinstance(top_k, bool)
@@ -88,41 +77,85 @@ class TfidfLexicalMatcher:
         ):
             raise ValueError("top_k phải là số nguyên lớn hơn hoặc bằng 1")
 
-        if not input_text.strip() or self.reference_matrix is None:
-            return []
-
-        processed_input = prepare_text_for_matching(input_text)
-
-        if not processed_input.strip():
-            return []
-
-        input_vector = self.vectorizer.transform([processed_input])
-
-        similarities = cosine_similarity(
-            input_vector,
-            self.reference_matrix
-        )[0]
-
+    def _build_ranked_results(
+        self,
+        similarities,
+        top_k: int | None = None,
+    ) -> list[dict]:
         results = []
-
         for index, score in zip(self.valid_indices, similarities):
-            score = float(score)
-
+            score_float = float(score)
             results.append({
                 "reference_index": index,
-                "similarity_score": score,
-                "similarity_percentage": round(score * 100, 2)
+                "similarity_score": score_float,
+                "similarity_percentage": round(score_float * 100, 2),
             })
 
         results.sort(
             key=lambda item: item["similarity_score"],
-            reverse=True
+            reverse=True,
+        )
+        return results if top_k is None else results[:top_k]
+
+    def match(
+        self,
+        input_text: str,
+        top_k: int | None = None
+    ) -> list[dict]:
+        """So sánh văn bản đầu vào với toàn bộ văn bản tham chiếu."""
+        if not isinstance(input_text, str):
+            raise TypeError("input_text phải là chuỗi")
+        return self.match_many([input_text], top_k=top_k)[0]
+
+    def match_many(
+        self,
+        input_texts: list[str],
+        top_k: int | None = None,
+    ) -> list[list[dict]]:
+        """So sánh danh sách văn bản đầu vào với toàn bộ văn bản tham chiếu."""
+        if not self.is_fitted:
+            raise RuntimeError("Cần gọi fit() trước khi sử dụng match()")
+
+        if not isinstance(input_texts, list) or not all(
+            isinstance(text, str) for text in input_texts
+        ):
+            raise TypeError("input_texts phải là danh sách chuỗi")
+
+        self._validate_top_k(top_k)
+
+        if not input_texts:
+            return []
+
+        if self.reference_matrix is None:
+            return [[] for _ in input_texts]
+
+        processed_inputs = [
+            prepare_text_for_matching(text) if text.strip() else ""
+            for text in input_texts
+        ]
+        non_empty_positions = [
+            pos for pos, text in enumerate(processed_inputs) if text.strip()
+        ]
+
+        output: list[list[dict]] = [[] for _ in input_texts]
+        if not non_empty_positions:
+            return output
+
+        input_matrix = self.vectorizer.transform(
+            [processed_inputs[pos] for pos in non_empty_positions]
+        )
+        similarity_matrix = cosine_similarity(
+            input_matrix,
+            self.reference_matrix,
         )
 
-        if top_k is not None:
-            results = results[:top_k]
+        for row_idx, pos in enumerate(non_empty_positions):
+            output[pos] = self._build_ranked_results(
+                similarity_matrix[row_idx],
+                top_k=top_k,
+            )
 
-        return results
+        return output
 
 
 def calculate_similarity(

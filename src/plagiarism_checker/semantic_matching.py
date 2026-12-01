@@ -182,26 +182,8 @@ class SentenceBertMatcher:
         self.is_fitted = True
         return self
 
-    def match(
-        self,
-        input_text: str,
-        top_k: int | None = None
-    ) -> list[dict]:
-        """
-        So sánh văn bản đầu vào với toàn bộ
-        văn bản tham chiếu bằng Cosine Similarity.
-        """
-
-        if not self.is_fitted:
-            raise RuntimeError(
-                "Cần gọi fit() trước khi sử dụng match()"
-            )
-
-        if not isinstance(input_text, str):
-            raise TypeError(
-                "input_text phải là chuỗi"
-            )
-
+    @staticmethod
+    def _validate_top_k(top_k: int | None):
         if top_k is not None and (
             not isinstance(top_k, int)
             or isinstance(top_k, bool)
@@ -211,50 +193,91 @@ class SentenceBertMatcher:
                 "top_k phải là số nguyên lớn hơn hoặc bằng 1"
             )
 
-        if (
-            not normalize_text(input_text)
-            or self.reference_embeddings is None
-        ):
-            return []
-
-        input_embedding = self.encode(
-            [input_text]
-        )[0]
-
-        # Các vector đã chuẩn hóa L2.
-        # Tích vô hướng chính là Cosine Similarity.
-        similarities = np.dot(
-            self.reference_embeddings,
-            input_embedding
-        )
-
+    def _build_ranked_results(
+        self,
+        similarities,
+        top_k: int | None = None,
+    ) -> list[dict]:
         results = []
-
-        for index, score in zip(
-            self.valid_indices,
-            similarities
-        ):
-            score = float(
-                np.clip(score, -1.0, 1.0)
-            )
-
+        for index, score in zip(self.valid_indices, similarities):
+            clipped = float(np.clip(score, -1.0, 1.0))
             results.append({
                 "reference_index": index,
-                "similarity_score": score,
-                "similarity_percentage": round(
-                    score * 100, 2
-                )
+                "similarity_score": clipped,
+                "similarity_percentage": round(clipped * 100, 2),
             })
 
         results.sort(
             key=lambda item: item["similarity_score"],
-            reverse=True
+            reverse=True,
+        )
+        return results if top_k is None else results[:top_k]
+
+    def match(
+        self,
+        input_text: str,
+        top_k: int | None = None
+    ) -> list[dict]:
+        """
+        So sánh văn bản đầu vào với toàn bộ
+        văn bản tham chiếu bằng Cosine Similarity.
+        """
+        if not isinstance(input_text, str):
+            raise TypeError(
+                "input_text phải là chuỗi"
+            )
+        return self.match_many([input_text], top_k=top_k)[0]
+
+    def match_many(
+        self,
+        input_texts: list[str],
+        top_k: int | None = None,
+    ) -> list[list[dict]]:
+        """Mã hóa theo batch và so sánh nhiều văn bản đầu vào với kho tham chiếu."""
+        if not self.is_fitted:
+            raise RuntimeError(
+                "Cần gọi fit() trước khi sử dụng match()"
+            )
+
+        if not isinstance(input_texts, list) or not all(
+            isinstance(text, str) for text in input_texts
+        ):
+            raise TypeError("input_texts phải là danh sách chuỗi")
+
+        self._validate_top_k(top_k)
+
+        if not input_texts:
+            return []
+
+        if self.reference_embeddings is None:
+            return [[] for _ in input_texts]
+
+        normalized_inputs = [normalize_text(text) for text in input_texts]
+        non_empty_positions = [
+            pos for pos, text in enumerate(normalized_inputs) if text
+        ]
+
+        output: list[list[dict]] = [[] for _ in input_texts]
+        if not non_empty_positions:
+            return output
+
+        input_embeddings = self.encode(
+            [normalized_inputs[pos] for pos in non_empty_positions]
         )
 
-        if top_k is not None:
-            results = results[:top_k]
+        # Các vector đã chuẩn hóa L2; tích vô hướng là Cosine Similarity.
+        similarity_matrix = np.dot(
+            input_embeddings,
+            self.reference_embeddings.T,
+        )
 
-        return results
+        for row_idx, pos in enumerate(non_empty_positions):
+            output[pos] = self._build_ranked_results(
+                similarity_matrix[row_idx],
+                top_k=top_k,
+            )
+
+        return output
 
 
 def calculate_semantic_similarity(

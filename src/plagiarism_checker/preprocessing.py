@@ -50,3 +50,50 @@ def preprocess_text(text: str) -> dict:
         "sentences": sentences,
         "tokenized_sentences": tokenized_sentences,
     }
+
+
+def split_sentences_with_spans(text: str) -> list[dict]:
+    """
+    Tiền xử lý văn bản và trả về danh sách câu kèm vị trí ký tự
+    (vi_tri_bat_dau, vi_tri_ket_thuc) trên văn bản đã chuẩn hóa.
+    """
+    processed = preprocess_text(text)
+    normalized = processed["normalized_text"]
+    sentences = processed["sentences"]
+    tokenized_sentences = processed["tokenized_sentences"]
+
+    if not normalized or not sentences:
+        return []
+
+    segments = []
+    cursor = 0
+
+    for index, (sentence, tokens) in enumerate(zip(sentences, tokenized_sentences)):
+        cleaned_sentence = sentence.strip()
+        if not cleaned_sentence:
+            continue
+
+        start = normalized.find(cleaned_sentence, cursor)
+        if start == -1:
+            start = min(cursor, max(0, len(normalized) - 1))
+            end = min(len(normalized), start + len(cleaned_sentence))
+            if end <= start:
+                end = min(len(normalized), start + 1)
+        else:
+            end = start + len(cleaned_sentence)
+            cursor = end
+
+        word_count = len(tokens) if tokens else len(cleaned_sentence.split())
+        if word_count <= 0:
+            word_count = 1
+
+        segments.append({
+            "sentence_index": index,
+            "text": cleaned_sentence,
+            "tokens": tokens,
+            "word_count": word_count,
+            "vi_tri_bat_dau": start,
+            "vi_tri_ket_thuc": end,
+        })
+
+    return segments
