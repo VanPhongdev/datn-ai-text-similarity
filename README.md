@@ -26,6 +26,27 @@ Module `src/plagiarism_checker/hybrid_matching.py` kết hợp điểm TF-IDF v�
 
 Các tham chiếu trong `data/experimental/text_pairs.csv` được đồng bộ vào SQLite dưới dạng phiên bản tài liệu và đoạn tham chiếu. Embedding float32 được lưu trong bảng `vector_nhung`. Khi khởi động, ứng dụng tạo embedding còn thiếu rồi đọc vector đã lưu để tái sử dụng.
 
+### Giao diện và chức năng hệ thống
+Hệ thống được xây dựng bằng Streamlit, cung cấp giao diện trực quan để người dùng thực hiện kiểm tra mức độ tương đồng giữa văn bản đầu vào và kho dữ liệu tham chiếu.
+
+Các chức năng giao diện chính bao gồm:
+
+Nộp văn bản kiểm tra: Cho phép người dùng nhập nội dung văn bản cần kiểm tra thông qua giao diện ứng dụng.
+
+Hiển thị kết quả so sánh: Trình bày kết quả đánh giá dựa trên phương pháp TF-IDF và Sentence-BERT, hỗ trợ người dùng quan sát và đối chiếu điểm tương đồng từ vựng và ngữ nghĩa.
+
+Thông tin đoạn văn bản tương đồng: Hiển thị các đoạn văn bản đầu vào có mức độ tương đồng với nội dung trong kho dữ liệu tham chiếu, giúp người dùng xác định những vị trí cần xem xét.
+
+Tra cứu lịch sử kiểm tra: Cung cấp giao diện xem lại các lần kiểm tra đã thực hiện và kết quả tương ứng.
+
+Điều hướng giữa các chức năng: Tổ chức giao diện thành các trang chức năng riêng biệt, giúp quá trình nộp văn bản, xem kết quả và tra cứu lịch sử thuận tiện hơn.
+
+Giao diện kết quả được tổ chức để hiển thị đồng thời kết quả từ TF-IDF và Sentence-BERT, hỗ trợ so sánh hai phương pháp trên cùng một văn bản đầu vào. Việc hiển thị điểm tương đồng nhằm cung cấp thông tin tham khảo, không được xem là xác suất hoặc kết luận khẳng định văn bản đạo văn.
+
+### Kiểm thử giao diện
+
+Sử dụng Streamlit AppTest để kiểm tra hoạt động của giao diện và xác nhận các thành phần kết quả từ TF-IDF, Sentence-BERT được hiển thị trong cùng luồng kiểm tra.
+
 ## Cài đặt và chạy
 
 ```bash
