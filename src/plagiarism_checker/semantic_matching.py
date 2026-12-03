@@ -15,7 +15,7 @@ MODEL_NAME = (
     "sentence-transformers/"
     "paraphrase-multilingual-MiniLM-L12-v2"
 )
-MODEL_REVISION = "main"
+MODEL_REVISION = "e8f8c211226b894fcb81acc59f3b34ba3efd5f42"
 
 EMBEDDING_DIMENSION = 384
 
