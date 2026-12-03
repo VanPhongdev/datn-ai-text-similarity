@@ -20,13 +20,16 @@ st.set_page_config(
 inject_custom_styles()
 
 try:
-    get_system_resources()
+    with st.spinner("Đang khởi tạo Sentence-BERT và kho văn bản tham chiếu..."):
+        get_system_resources()
 except Exception as error:
     st.error(f"Không thể khởi tạo hệ thống: {error}")
     st.info(
-        "Nếu lỗi liên quan đến Sentence-BERT, hãy kiểm tra đã cài "
-        "`sentence-transformers` trong môi trường .venv và có kết nối "
-        "Internet ở lần tải mô hình đầu tiên."
+        "Ứng dụng đã dừng khởi động nên chưa thể chạy kiểm tra hoặc lưu kết quả. "
+        "Nếu model chưa có trong Hugging Face cache, hãy kết nối Internet để "
+        "tải model/revision đã cấu hình. Sau khi tải thành công, ứng dụng có "
+        "thể dùng snapshot trong cache ở lần chạy tiếp theo. Kiểm tra thêm "
+        "HF_HOME/HF_HUB_CACHE và thư viện sentence-transformers nếu lỗi còn tiếp diễn."
     )
     st.stop()
 

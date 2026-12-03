@@ -20,6 +20,17 @@ MODEL_REVISION = "e8f8c211226b894fcb81acc59f3b34ba3efd5f42"
 EMBEDDING_DIMENSION = 384
 
 
+class SemanticModelLoadError(RuntimeError):
+    """Readable error raised when the pinned Sentence-BERT cannot be loaded."""
+
+
+def _get_sentence_transformer_class():
+    """Import SentenceTransformer lazily so missing packages are reported cleanly."""
+    from sentence_transformers import SentenceTransformer
+
+    return SentenceTransformer
+
+
 # ==============================
 # KHỞI TẠO SENTENCE-BERT
 # ==============================
@@ -30,7 +41,50 @@ def load_semantic_model():
     Tải mô hình Sentence-BERT một lần.
     """
 
-    model = SentenceTransformer(MODEL_NAME, revision=MODEL_REVISION)
+    try:
+        sentence_transformer = _get_sentence_transformer_class()
+        model = sentence_transformer(MODEL_NAME, revision=MODEL_REVISION)
+    except Exception as error:
+        error_text = str(error)
+        lowered_error = error_text.lower()
+        network_markers = (
+            "couldn't connect",
+            "could not connect",
+            "connection refused",
+            "winerror 10061",
+            "network is unreachable",
+            "offline mode",
+        )
+        cache_markers = (
+            "cached files",
+            "cache",
+            "local files",
+            "not found",
+        )
+        if any(marker in lowered_error for marker in network_markers):
+            cause = (
+                "Không thể kết nối tới Hugging Face; model/revision có thể chưa "
+                "được tải vào cache trên máy này."
+            )
+        elif isinstance(error, ModuleNotFoundError):
+            cause = (
+                "Chưa cài đủ thư viện Sentence-Transformers trong môi trường "
+                "Python hiện tại."
+            )
+        elif any(marker in lowered_error for marker in cache_markers):
+            cause = (
+                "Không tìm thấy đủ file của model/revision trong cache "
+                "Sentence-Transformers."
+            )
+        else:
+            cause = f"Lỗi khởi tạo: {type(error).__name__}: {error_text[:500]}"
+
+        raise SemanticModelLoadError(
+            f"Không thể khởi tạo model Sentence-BERT '{MODEL_NAME}' tại revision "
+            f"'{MODEL_REVISION}'. {cause} Hãy kết nối Internet để tải đúng "
+            "revision lần đầu, hoặc kiểm tra Hugging Face cache (HF_HOME / "
+            "HF_HUB_CACHE) đã chứa snapshot này."
+        ) from error
 
     dimension = model.get_embedding_dimension()
 

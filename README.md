@@ -16,7 +16,7 @@ Module `src/plagiarism_checker/lexical_matching.py` dùng TF-IDF và Cosine Simi
 
 ### So khớp Sentence-BERT
 
-Module `src/plagiarism_checker/semantic_matching.py` dùng model đa ngôn ngữ `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` để mã hóa câu thành embedding 384 chiều. Embedding được chuẩn hóa L2; tích vô hướng giữa các vector chuẩn hóa được dùng làm Cosine Similarity. Matcher hỗ trợ so khớp với kho tham chiếu và lấy Top-K kết quả.
+Module `src/plagiarism_checker/semantic_matching.py` dùng model đa ngôn ngữ `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, cố định tại revision `e8f8c211226b894fcb81acc59f3b34ba3efd5f42`, để mã hóa câu thành embedding 384 chiều. Embedding được chuẩn hóa L2; tích vô hướng giữa các vector chuẩn hóa được dùng làm Cosine Similarity. Matcher hỗ trợ so khớp với kho tham chiếu và lấy Top-K kết quả.
 
 ### Kết hợp kết quả
 
@@ -60,7 +60,11 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Lần đầu chạy, Sentence-BERT cần tải model từ Hugging Face nếu model chưa có trong cache. Ứng dụng khởi tạo schema SQLite và lưu dữ liệu vào `storage/app.db`.
+Lần đầu chạy, Sentence-BERT cần kết nối Internet để tải model đúng revision từ Hugging Face nếu snapshot chưa có trong cache. Sau khi tải thành công, các lần chạy tiếp theo dùng snapshot đã lưu trong Hugging Face cache; có thể dùng cache đó khi offline. Vị trí cache do Hugging Face mặc định hoặc biến `HF_HOME` / `HF_HUB_CACHE` quyết định.
+
+Nếu snapshot chưa có trong cache và không thể kết nối tới Hugging Face, ứng dụng báo model, revision và nguyên nhân khởi tạo rồi dừng trước khi mở giao diện kiểm tra. Hệ thống không bỏ qua Sentence-BERT, không tạo kết quả hybrid thiếu thành phần và không lưu lượt kiểm tra thành công trong trường hợp này. Hãy kết nối Internet để tải snapshot hoặc kiểm tra `HF_HOME` / `HF_HUB_CACHE` và khởi động lại ứng dụng.
+
+Ứng dụng khởi tạo schema SQLite và lưu dữ liệu vào `storage/app.db`.
 
 ## Kiểm thử
 

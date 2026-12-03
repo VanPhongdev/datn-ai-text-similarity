@@ -6,6 +6,7 @@ from plagiarism_checker.semantic_matching import (
     SentenceBertMatcher,
     EMBEDDING_DIMENSION
 )
+import plagiarism_checker.semantic_matching as semantic_matching
 
 
 @pytest.fixture(scope="module")
@@ -133,3 +134,27 @@ def test_invalid_top_k(matcher):
             "Một nội dung khác.",
             top_k=0
         )
+
+
+def test_model_load_failure_has_actionable_message(monkeypatch):
+    semantic_matching.load_semantic_model.cache_clear()
+
+    def fail_to_import_model():
+        raise OSError("couldn't connect; model not found in cached files")
+
+    monkeypatch.setattr(
+        semantic_matching,
+        "_get_sentence_transformer_class",
+        fail_to_import_model,
+    )
+
+    try:
+        with pytest.raises(semantic_matching.SemanticModelLoadError) as exc_info:
+            semantic_matching.load_semantic_model()
+        message = str(exc_info.value)
+        assert semantic_matching.MODEL_NAME in message
+        assert semantic_matching.MODEL_REVISION in message
+        assert "Hugging Face" in message
+        assert "HF_HOME / HF_HUB_CACHE" in message
+    finally:
+        semantic_matching.load_semantic_model.cache_clear()
