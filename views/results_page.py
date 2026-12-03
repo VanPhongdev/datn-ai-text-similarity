@@ -68,7 +68,11 @@ def render_results_page() -> None:
         "và đối chiếu chi tiết với kho văn bản tham chiếu.",
     )
 
-    result = _load_active_result(resources.get("metadata_by_key", {}))
+    try:
+        result = _load_active_result(resources.get("metadata_by_key", {}))
+    except Exception as error:
+        st.error(f"Không thể đọc chi tiết lịch sử kiểm tra: {error}")
+        return
     if result is None:
         st.info("Chưa có kết quả kiểm tra nào được chọn hoặc lưu trong hệ thống.")
         if st.button("Đi tới trang Nộp văn bản", type="primary"):

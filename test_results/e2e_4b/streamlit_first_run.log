@@ -1,0 +1,7 @@
+2026-12-04 00:22:58.833 Uvicorn server started on 127.0.0.1:56632
+
+  You can now view your Streamlit app in your browser.
+
+  URL: http://127.0.0.1:56632
+
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights:  78%|███████▊  | 155/199 [00:00<00:00, 1549.65it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 1955.53it/s]

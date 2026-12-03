@@ -15,6 +15,10 @@ DEFAULT_FLAG_THRESHOLD = 0.50
 DEFAULT_TOP_K = 5
 
 
+class CheckResultPersistenceError(RuntimeError):
+    """Raised when analysis succeeded but saving its history failed."""
+
+
 def _classify_severity(score: float, flag_threshold: float) -> str:
     if score < flag_threshold:
         return "low"
@@ -313,7 +317,12 @@ def run_plagiarism_check(
     }
 
     if persist:
-        check_id = save_check_result(result)
+        try:
+            check_id = save_check_result(result)
+        except Exception as error:
+            raise CheckResultPersistenceError(
+                "Phân tích đã hoàn tất nhưng không thể lưu kết quả vào lịch sử."
+            ) from error
         result["ma_lan_kiem_tra"] = check_id
         result["summary"]["ma_lan_kiem_tra"] = check_id
 

@@ -6,3 +6,4 @@ python-docx
 pytest
 sentence-transformers
 numpy
+playwright==1.65.3

@@ -1,10 +1,16 @@
 import sqlite3
+import os
 from pathlib import Path
 from contextlib import contextmanager
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
-DATABASE_PATH = PROJECT_ROOT / "storage" / "app.db"
+DATABASE_PATH = Path(
+    os.environ.get(
+        "PLAGIARISM_DATABASE_PATH",
+        str(PROJECT_ROOT / "storage" / "app.db"),
+    )
+).resolve()
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 
 

@@ -1,0 +1,125 @@
+[
+  {
+    "case": "app_start_and_initial_page",
+    "status": "PASS"
+  },
+  {
+    "case": "empty_input",
+    "status": "PASS"
+  },
+  {
+    "case": "real_model_analysis_display_and_persistence",
+    "status": "PASS",
+    "check_id": 7,
+    "overall_percent": 57.89,
+    "segments": 3,
+    "model_revision": "e8f8c211226b894fcb81acc59f3b34ba3efd5f42"
+  },
+  {
+    "case": "history_open_and_compare",
+    "status": "PASS"
+  },
+  {
+    "case": "valid_txt_upload_and_analysis",
+    "status": "PASS"
+  },
+  {
+    "case": "valid_docx_upload_and_analysis",
+    "status": "PASS"
+  },
+  {
+    "case": "empty_txt_upload",
+    "status": "PASS"
+  },
+  {
+    "case": "corrupt_docx_upload",
+    "status": "PASS"
+  },
+  {
+    "case": "save_failure_message",
+    "status": "PASS"
+  },
+  {
+    "case": "history_read_failure_message",
+    "status": "NOT VERIFIED",
+    "reason": "Không mô phỏng lỗi đọc bằng cách thay đường dẫn database khi Streamlit đang chạy vì Windows có thể giữ handle SQLite; nhánh bắt lỗi đã được kiểm tra trong source."
+  },
+  {
+    "case": "missing_history_id_ui",
+    "status": "NOT VERIFIED",
+    "reason": "Ứng dụng không có điều khiển UI để chọn mã lịch sử không tồn tại."
+  },
+  {
+    "case": "history_after_full_app_restart",
+    "status": "PASS"
+  },
+  {
+    "case": "model_unavailable_startup_message",
+    "status": "PASS"
+  },
+  {
+    "case": "main_database_unchanged",
+    "status": "PASS",
+    "main_after": {
+      "file_sha256": "0ab3ea99ab2085f5ab9d9e8d3bbc9090088cfab6bff7c54bd411b64989c11b28",
+      "schema_sha256": "c548e8bfa51982f13ace47b3bb6b23e8888fcdbc8603f9876a8bf3a627bcf897",
+      "data_sha256": "b906037749ff4a066b8c4e89719fae1a047a0f906abb0df5ad07f62c48e4da3f",
+      "counts": {
+        "cau_hinh_lan_kiem_tra": 5,
+        "doan_dau_vao": 851,
+        "doan_tham_chieu": 100,
+        "doan_tuong_dong": 4255,
+        "ket_qua_so_sanh": 333,
+        "lan_kiem_tra": 5,
+        "nguoi_dung": 1,
+        "phien_ban_tai_lieu": 100,
+        "tai_lieu_tham_chieu": 100,
+        "vector_nhung": 200
+      },
+      "integrity_check": "ok",
+      "foreign_key_violations": []
+    },
+    "backup": {
+      "file_sha256": "f0c3bf8794d885d8c3e877ecffbf5fa8934c4f6a9447f8ad478f27869156cd63",
+      "schema_sha256": "c548e8bfa51982f13ace47b3bb6b23e8888fcdbc8603f9876a8bf3a627bcf897",
+      "data_sha256": "b906037749ff4a066b8c4e89719fae1a047a0f906abb0df5ad07f62c48e4da3f",
+      "counts": {
+        "cau_hinh_lan_kiem_tra": 5,
+        "doan_dau_vao": 851,
+        "doan_tham_chieu": 100,
+        "doan_tuong_dong": 4255,
+        "ket_qua_so_sanh": 333,
+        "lan_kiem_tra": 5,
+        "nguoi_dung": 1,
+        "phien_ban_tai_lieu": 100,
+        "tai_lieu_tham_chieu": 100,
+        "vector_nhung": 200
+      },
+      "integrity_check": "ok",
+      "foreign_key_violations": []
+    }
+  },
+  {
+    "case": "test_database_integrity_after_run",
+    "status": "PASS",
+    "snapshot": {
+      "file_sha256": "45827ce6ad6243530ed09b64b24269a86fdfc601f3b5447b33afa4f602ee24d5",
+      "schema_sha256": "c548e8bfa51982f13ace47b3bb6b23e8888fcdbc8603f9876a8bf3a627bcf897",
+      "data_sha256": "22072077ac86f70f42cb980acfc7dfbe9aa56620b444e7e8e9e7c2bec9eb7fc2",
+      "counts": {
+        "cau_hinh_lan_kiem_tra": 3,
+        "doan_dau_vao": 5,
+        "doan_tham_chieu": 100,
+        "doan_tuong_dong": 25,
+        "ket_qua_so_sanh": 24,
+        "lan_kiem_tra": 3,
+        "nguoi_dung": 1,
+        "phien_ban_tai_lieu": 100,
+        "tai_lieu_tham_chieu": 100,
+        "vector_nhung": 200
+      },
+      "integrity_check": "ok",
+      "foreign_key_violations": []
+    }
+  }
+]

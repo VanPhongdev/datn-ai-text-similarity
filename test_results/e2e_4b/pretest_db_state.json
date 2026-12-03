@@ -1,0 +1,63 @@
+{
+  "source_file_sha256_before_test": "0ab3ea99ab2085f5ab9d9e8d3bbc9090088cfab6bff7c54bd411b64989c11b28",
+  "source_file_sha256_after_test": "0ab3ea99ab2085f5ab9d9e8d3bbc9090088cfab6bff7c54bd411b64989c11b28",
+  "main_before": {
+    "file_sha256": "f0c3bf8794d885d8c3e877ecffbf5fa8934c4f6a9447f8ad478f27869156cd63",
+    "schema_sha256": "c548e8bfa51982f13ace47b3bb6b23e8888fcdbc8603f9876a8bf3a627bcf897",
+    "data_sha256": "b906037749ff4a066b8c4e89719fae1a047a0f906abb0df5ad07f62c48e4da3f",
+    "counts": {
+      "cau_hinh_lan_kiem_tra": 5,
+      "doan_dau_vao": 851,
+      "doan_tham_chieu": 100,
+      "doan_tuong_dong": 4255,
+      "ket_qua_so_sanh": 333,
+      "lan_kiem_tra": 5,
+      "nguoi_dung": 1,
+      "phien_ban_tai_lieu": 100,
+      "tai_lieu_tham_chieu": 100,
+      "vector_nhung": 200
+    },
+    "integrity_check": "ok",
+    "foreign_key_violations": []
+  },
+  "main_after": {
+    "file_sha256": "0ab3ea99ab2085f5ab9d9e8d3bbc9090088cfab6bff7c54bd411b64989c11b28",
+    "schema_sha256": "c548e8bfa51982f13ace47b3bb6b23e8888fcdbc8603f9876a8bf3a627bcf897",
+    "data_sha256": "b906037749ff4a066b8c4e89719fae1a047a0f906abb0df5ad07f62c48e4da3f",
+    "counts": {
+      "cau_hinh_lan_kiem_tra": 5,
+      "doan_dau_vao": 851,
+      "doan_tham_chieu": 100,
+      "doan_tuong_dong": 4255,
+      "ket_qua_so_sanh": 333,
+      "lan_kiem_tra": 5,
+      "nguoi_dung": 1,
+      "phien_ban_tai_lieu": 100,
+      "tai_lieu_tham_chieu": 100,
+      "vector_nhung": 200
+    },
+    "integrity_check": "ok",
+    "foreign_key_violations": []
+  },
+  "main_logical_data_unchanged": true,
+  "main_schema_unchanged": true,
+  "test_copy_after_e2e": {
+    "file_sha256": "45827ce6ad6243530ed09b64b24269a86fdfc601f3b5447b33afa4f602ee24d5",
+    "schema_sha256": "c548e8bfa51982f13ace47b3bb6b23e8888fcdbc8603f9876a8bf3a627bcf897",
+    "data_sha256": "22072077ac86f70f42cb980acfc7dfbe9aa56620b444e7e8e9e7c2bec9eb7fc2",
+    "counts": {
+      "cau_hinh_lan_kiem_tra": 3,
+      "doan_dau_vao": 5,
+      "doan_tham_chieu": 100,
+      "doan_tuong_dong": 25,
+      "ket_qua_so_sanh": 24,
+      "lan_kiem_tra": 3,
+      "nguoi_dung": 1,
+      "phien_ban_tai_lieu": 100,
+      "tai_lieu_tham_chieu": 100,
+      "vector_nhung": 200
+    },
+    "integrity_check": "ok",
+    "foreign_key_violations": []
+  }
+}

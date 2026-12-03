@@ -3,6 +3,7 @@
 import streamlit as st
 
 from plagiarism_checker.check_service import (
+    CheckResultPersistenceError,
     DEFAULT_FLAG_THRESHOLD,
     DEFAULT_LEXICAL_WEIGHT,
     DEFAULT_TOP_K,
@@ -191,6 +192,9 @@ def render_submit_page() -> None:
                     top_k=top_k,
                     persist=True,
                 )
+            except CheckResultPersistenceError as error:
+                st.error(f"{error} Vui lòng thử lại; kết quả chưa được lưu.")
+                return
             except Exception as error:
                 st.error(f"Không thể hoàn tất kiểm tra: {error}")
                 return
