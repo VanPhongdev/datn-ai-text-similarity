@@ -22,6 +22,17 @@ Module `src/plagiarism_checker/semantic_matching.py` dùng model đa ngôn ngữ
 
 Module `src/plagiarism_checker/hybrid_matching.py` kết hợp điểm TF-IDF và Sentence-BERT theo trọng số điều chỉnh được trên Streamlit. Mặc định hai phương pháp có trọng số 50/50. Điểm kết hợp phục vụ xếp hạng thử nghiệm, không phải xác suất đạo văn.
 
+### Cách đọc điểm và tỷ lệ tổng thể
+
+- **TF-IDF/Cosine** phản ánh mức tương đồng từ vựng; **Sentence-BERT/Cosine** phản ánh mức tương đồng ngữ nghĩa. Cosine Sentence-BERT gốc được giữ để hiển thị; khi tính Hybrid, giá trị âm được cắt về 0.
+- **Điểm Hybrid** được tính theo công thức hiện tại: `alpha × TF-IDF + (1 - alpha) × max(0, Sentence-BERT cosine)`. Với mỗi câu, hệ thống lấy kết quả Hybrid tốt nhất; câu được đánh dấu khi điểm này lớn hơn hoặc bằng ngưỡng do người dùng chọn.
+- **Số câu vượt ngưỡng / tổng số câu** là số đếm, không phải tỷ lệ phần trăm câu. Ứng dụng không tính riêng phần trăm câu vượt ngưỡng.
+- **Tỷ lệ tổng thể** = `tổng đơn vị/token thuộc các câu vượt ngưỡng / tổng đơn vị/token của văn bản đầu vào × 100%`. Độ dài mỗi câu được lấy từ số token do bộ tách từ Underthesea trả về; dấu câu có thể được tính là token. Nếu không có token, code dùng số phần tử theo khoảng trắng; nếu vẫn bằng 0 thì tính tối thiểu 1 đơn vị cho câu đã tách được.
+- **Điểm Hybrid trung bình theo độ dài** là trung bình có trọng số theo số đơn vị/token của các câu. **Điểm Hybrid cao nhất** là điểm câu lớn nhất. Cả hai là chỉ số riêng, không phải tỷ lệ tổng thể.
+- Mức phân loại tổng thể hiện dùng các mốc cố định: dưới 20% là thấp, từ 20% đến dưới 50% là trung bình, từ 50% trở lên là cao. Đây là quy tắc phân loại riêng, không thay đổi theo ngưỡng đánh dấu câu mà người dùng chọn.
+
+Các điểm và tỷ lệ trên hỗ trợ rà soát mức độ tương đồng; chúng không phải xác suất đạo văn và không tự đưa ra kết luận một văn bản đã đạo văn.
+
 ### Lưu và tái sử dụng embedding
 
 Các tham chiếu trong `data/experimental/text_pairs.csv` được đồng bộ vào SQLite dưới dạng phiên bản tài liệu và đoạn tham chiếu. Embedding float32 được lưu trong bảng `vector_nhung`. Khi khởi động, ứng dụng tạo embedding còn thiếu rồi đọc vector đã lưu để tái sử dụng.

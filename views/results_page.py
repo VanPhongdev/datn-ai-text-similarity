@@ -117,27 +117,31 @@ def render_results_page() -> None:
                 {overall_pct:.2f}% — {level_label}
             </div>
             <div style="font-size:0.9rem; color:#334155; margin-top:0.25rem;">
-                Tỷ lệ số từ nằm trong các câu vượt ngưỡng đánh dấu ({summary['tong_do_dai_danh_dau']} / {summary['tong_do_dai_dau_vao']} từ).
-                Cấu hình áp dụng: {config['alpha']:.0%} TF-IDF + {1.0 - config['alpha']:.0%} Sentence-BERT, ngưỡng đánh dấu {config['nguong_danh_dau']:.0%}.
+                Tỷ lệ đơn vị/token nằm trong các câu vượt ngưỡng ({summary['tong_do_dai_danh_dau']} / {summary['tong_do_dai_dau_vao']} đơn vị).
+                Đơn vị được đếm theo bộ tách từ tiếng Việt và có thể bao gồm dấu câu. Ngưỡng câu: {config['nguong_danh_dau']:.0%}; phân loại tổng thể dùng các mốc cố định 20% và 50%.
             </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
     st.progress(min(max(overall_pct / 100.0, 0.0), 1.0))
+    st.caption(
+        "Mức thấp/trung bình/cao được phân loại theo các mốc cố định 20% và 50%; "
+        "ngưỡng người dùng chọn chỉ quyết định câu nào được đánh dấu."
+    )
 
     kpi1, kpi2, kpi3, kpi4 = st.columns(4)
     kpi1.metric("Tỷ lệ trùng lặp tổng thể", f"{overall_pct:.2f}%")
     kpi2.metric(
-        "Điểm kết hợp TB theo độ dài",
+        "Điểm Hybrid trung bình theo độ dài",
         f"{summary['diem_trung_binh_ket_hop']:.2f}%",
     )
     kpi3.metric(
-        "Điểm kết hợp cao nhất",
+        "Điểm Hybrid cao nhất",
         f"{summary['diem_ket_hop_cao_nhat']:.2f}%",
     )
     kpi4.metric(
-        "Câu nghi ngờ trùng lặp",
+        "Số câu vượt ngưỡng / tổng số câu",
         f"{summary['so_cau_dang_chu_y']} / {summary['so_cau_dau_vao']}",
     )
 
@@ -218,21 +222,21 @@ def render_results_page() -> None:
                     f"{preview[:85]}..." if len(preview) > 85 else preview
                 )
                 with st.expander(
-                    f"Câu #{sentence_num} · {badge} · Kết hợp: {seg['similarity_percentage']:.2f}% — {short_preview}",
+                    f"Câu #{sentence_num} · {badge} · Hybrid: {seg['similarity_percentage']:.2f}% — {short_preview}",
                     expanded=(seg["dang_chu_y"] == 1),
                 ):
                     st.markdown(f"**Nội dung câu đầu vào:** {seg['noi_dung_goc']}")
                     m1, m2, m3, m4 = st.columns(4)
-                    m1.metric("TF-IDF", f"{seg['diem_tu_vung_tot_nhat'] * 100:.2f}%")
+                    m1.metric("TF-IDF / Cosine", f"{seg['diem_tu_vung_tot_nhat'] * 100:.2f}%")
                     m2.metric(
-                        "SBERT (gốc)",
+                        "SBERT / Cosine gốc",
                         f"{seg['diem_ngu_nghia_cosine_tot_nhat'] * 100:.2f}%",
                     )
                     m3.metric(
-                        "SBERT (sau cắt)",
+                        "SBERT sau cắt về 0",
                         f"{seg['diem_ngu_nghia_sau_cat_tot_nhat'] * 100:.2f}%",
                     )
-                    m4.metric("Điểm kết hợp", f"{seg['similarity_percentage']:.2f}%")
+                    m4.metric("Điểm Hybrid", f"{seg['similarity_percentage']:.2f}%")
 
                     matches = seg.get("matches", [])
                     if not matches:
@@ -243,7 +247,7 @@ def render_results_page() -> None:
                             flag_text = "⚠️ Vượt ngưỡng" if match["dang_chu_y"] == 1 else "Dưới ngưỡng"
                             st.markdown(
                                 f"- **#{rank} · {match['pair_id']}** ({format_category(match.get('category'))}) · "
-                                f"Kết hợp: **{match['similarity_percentage']:.2f}%** · "
+                                f"Hybrid: **{match['similarity_percentage']:.2f}%** · "
                                 f"TF-IDF: {match['lexical_score'] * 100:.2f}% · "
                                 f"SBERT: {match['raw_semantic_score'] * 100:.2f}% · {flag_text}"
                             )
@@ -262,7 +266,7 @@ def render_results_page() -> None:
                     "Số câu vượt ngưỡng": ref["so_doan_dang_chu_y"],
                     "TF-IDF cao nhất (%)": round(ref["diem_tu_vung_cao_nhat"] * 100, 2),
                     "SBERT cao nhất (%)": round(ref["diem_ngu_nghia_cao_nhat"] * 100, 2),
-                    "Kết hợp cao nhất (%)": ref["similarity_percentage"],
+                    "Hybrid cao nhất (%)": ref["similarity_percentage"],
                 }
                 for ref in top_references
             ])
@@ -287,7 +291,7 @@ def render_results_page() -> None:
             {
                 "Thứ tự": seg["thu_tu_doan"] + 1,
                 "Vị trí": f"[{seg['vi_tri_bat_dau']}:{seg['vi_tri_ket_thuc']}]",
-                "Số từ": seg["do_dai_tinh_overall"],
+                "Số đơn vị/token": seg["do_dai_tinh_overall"],
                 "Nội dung câu": seg["noi_dung_chuan_hoa"],
                 "Token tiếng Việt": " | ".join(
                     preprocessing["tokenized_sentences"][seg["thu_tu_doan"]]
@@ -306,10 +310,11 @@ def render_results_page() -> None:
 
     st.divider()
     st.caption(
-        f"Lưu ý: Công thức kết hợp sử dụng trọng số {config['alpha']:.0%} TF-IDF + "
-        f"{1.0 - config['alpha']:.0%} Sentence-BERT (điểm cosine âm được cắt về 0 trước khi kết hợp) "
-        f"và ngưỡng đánh dấu {config['nguong_danh_dau']:.0%}. Điểm tương đồng là chỉ số tham khảo thử nghiệm, "
-        "không đồng nghĩa trực tiếp với kết luận đạo văn."
+        f"TF-IDF/Cosine đo tương đồng từ vựng; Sentence-BERT/Cosine đo tương đồng ngữ nghĩa. "
+        f"Điểm Hybrid = {config['alpha']:.0%} × TF-IDF + {1.0 - config['alpha']:.0%} × max(0, Sentence-BERT cosine). "
+        f"Câu được đánh dấu khi điểm Hybrid cao nhất đạt ngưỡng {config['nguong_danh_dau']:.0%}. "
+        "Tỷ lệ tổng thể là tỷ lệ đơn vị/token của các câu được đánh dấu trên toàn văn bản; số câu hiển thị là số đếm, "
+        "không phải tỷ lệ phần trăm câu. Điểm và tỷ lệ chỉ hỗ trợ rà soát, không phải xác suất hay kết luận đạo văn."
     )
 
 

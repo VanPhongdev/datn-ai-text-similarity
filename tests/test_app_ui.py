@@ -119,7 +119,7 @@ def test_multipage_submit_results_and_history_flow(monkeypatch):
         assert at.session_state["selected_check_id"] == 1
         metric_labels = [m.label for m in at.metric]
         assert "Tỷ lệ trùng lặp tổng thể" in metric_labels
-        assert "Câu nghi ngờ trùng lặp" in metric_labels
+        assert "Số câu vượt ngưỡng / tổng số câu" in metric_labels
         assert any("Nghi ngờ" in exp.label for exp in at.expander)
 
         # Chuyển sang trang Lịch sử kiểm tra

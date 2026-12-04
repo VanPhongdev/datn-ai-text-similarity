@@ -24,7 +24,7 @@ def render_history_page() -> None:
     render_page_header(
         "Tra cứu lịch sử kiểm tra",
         "Xem lại danh sách các lần kiểm tra đã thực hiện, lọc theo nguồn nộp "
-        "hoặc tỷ lệ trùng lặp và mở lại báo cáo chi tiết bất kỳ lúc nào.",
+        "hoặc tỷ lệ trùng lặp tổng thể và mở lại báo cáo chi tiết bất kỳ lúc nào.",
     )
 
     filter_col1, filter_col2, filter_col3 = st.columns([2.0, 1.0, 1.3])
@@ -42,7 +42,7 @@ def render_history_page() -> None:
         )
     with filter_col3:
         score_range = st.slider(
-            "Khoảng tỷ lệ trùng lặp (%)",
+            "Khoảng tỷ lệ trùng lặp tổng thể (%)",
             min_value=0,
             max_value=100,
             value=(0, 100),
@@ -75,7 +75,12 @@ def render_history_page() -> None:
 
     stat1, stat2, stat3 = st.columns(3)
     stat1.metric("Số lần kiểm tra", f"{len(records)}")
-    stat2.metric("Tỷ lệ trùng lặp trung bình", f"{avg_overlap:.2f}%")
+    stat2.metric("Tỷ lệ trùng lặp tổng thể trung bình", f"{avg_overlap:.2f}%")
+    st.caption("Trung bình cộng các tỷ lệ trùng lặp tổng thể của những lần kiểm tra đang hiển thị.")
+    st.caption(
+        "Tỷ lệ tổng thể trong mỗi lượt là tỷ lệ đơn vị/token thuộc câu vượt ngưỡng trên toàn văn bản; "
+        "ngưỡng đánh dấu câu do người dùng chọn, còn các mốc phân loại tổng thể là quy tắc riêng."
+    )
     stat3.metric("Lần kiểm tra gần nhất", str(latest_time))
 
     st.divider()
@@ -86,9 +91,9 @@ def render_history_page() -> None:
             "Thời gian": r["ngay_hoan_thanh"] or r["ngay_tao"],
             "Nguồn": format_source(r["loai_nguon_dau_vao"], r["ten_tap_tin_dau_vao"]),
             "Trạng thái": STATUS_LABELS.get(r["trang_thai"], r["trang_thai"]),
-            "Số câu nghi ngờ": f"{r['so_cau_dang_chu_y']}/{r['so_cau_dau_vao']}",
-            "Tỷ lệ trùng lặp (%)": r["diem_tong_the"],
-            "Điểm kết hợp TB (%)": r["diem_trung_binh_ket_hop"],
+            "Số câu vượt ngưỡng / tổng số câu": f"{r['so_cau_dang_chu_y']}/{r['so_cau_dau_vao']}",
+            "Tỷ lệ trùng lặp tổng thể (%)": r["diem_tong_the"],
+            "Điểm Hybrid TB theo độ dài (%)": r["diem_trung_binh_ket_hop"],
             "Alpha (TF-IDF)": r["alpha"],
             "Ngưỡng": r["nguong_danh_dau"],
             "Thời gian xử lý (ms)": r["thoi_gian_xu_ly_ms"] or 0,
@@ -134,10 +139,10 @@ def render_history_page() -> None:
                 st.caption(
                     f"Cấu hình: {record['alpha']:.0%} TF-IDF / {1.0 - record['alpha']:.0%} SBERT · "
                     f"Ngưỡng: {record['nguong_danh_dau']:.0%} · "
-                    f"Số câu nghi ngờ: {record['so_cau_dang_chu_y']}/{record['so_cau_dau_vao']}"
+                    f"Số câu vượt ngưỡng / tổng số câu: {record['so_cau_dang_chu_y']}/{record['so_cau_dau_vao']}"
                 )
             with metric_col:
-                st.metric("Tỷ lệ trùng lặp", f"{record['diem_tong_the']:.2f}%")
+                st.metric("Tỷ lệ trùng lặp tổng thể", f"{record['diem_tong_the']:.2f}%")
             with action_col:
                 if st.button(
                     "Xem kết quả",
