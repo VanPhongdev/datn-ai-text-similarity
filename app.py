@@ -35,8 +35,8 @@ def placeholder_page(title: str) -> None:
     st.markdown(empty_state("Chưa có nội dung", "Khung ứng dụng đã sẵn sàng."), unsafe_allow_html=True)
 
 
-home_page = st.Page(lambda: placeholder_page("Trang chủ"), title="Trang chủ", url_path="trang-chu")
-methods_page = st.Page(lambda: placeholder_page("Phương pháp & đánh giá"), title="Phương pháp & đánh giá", url_path="phuong-phap")
+home_page = st.Page("views/home_page.py", title="Trang chủ", url_path="trang-chu")
+methods_page = st.Page("views/methods_page.py", title="Phương pháp & đánh giá", url_path="phuong-phap")
 settings_page = st.Page(lambda: placeholder_page("Cài đặt"), title="Cài đặt", url_path="cai-dat")
 
 st.session_state["_nav_pages"] = {

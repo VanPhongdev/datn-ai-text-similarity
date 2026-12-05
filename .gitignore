@@ -45,3 +45,4 @@ Thumbs.db
 # Test and coverage reports
 .coverage
 htmlcov/
+tmp/ui_check/

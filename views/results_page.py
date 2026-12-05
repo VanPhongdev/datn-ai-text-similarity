@@ -53,8 +53,44 @@ def _severity_label(level: str) -> str:
     return {"high": "Cao", "medium": "Trung bình", "low": "Thấp"}.get(level, "—")
 
 
-def _source_index_map(top_references: list[dict]) -> dict[str, int]:
-    return {str(ref.get("pair_id")): index for index, ref in enumerate(top_references, start=1)}
+def _source_index_map(top_references: list[dict], segments: list[dict] | None = None) -> dict[str, int]:
+    source_ids = list(dict.fromkeys(str(ref.get("pair_id")) for ref in top_references if ref.get("pair_id")))
+    # Keep a numbered source marker for every flagged sentence, including matches outside the summary's top-source list.
+    for segment in segments or []:
+        for match in segment.get("matches", []):
+            source_id = str(match.get("pair_id") or "")
+            if source_id and source_id not in source_ids:
+                source_ids.append(source_id)
+    return {source_id: index for index, source_id in enumerate(source_ids, start=1)}
+
+
+def _complete_reference_list(top_references: list[dict], segments: list[dict]) -> list[dict]:
+    """Include each stored source used by a flagged sentence in the source panel."""
+    by_id = {str(ref.get("pair_id")): dict(ref) for ref in top_references if ref.get("pair_id")}
+    counts: dict[str, int] = {}
+    for segment in segments:
+        if int(segment.get("dang_chu_y", 0)) != 1:
+            continue
+        for match in segment.get("matches", []):
+            source_id = str(match.get("pair_id") or "")
+            if not source_id:
+                continue
+            counts[source_id] = counts.get(source_id, 0) + 1
+            if source_id not in by_id:
+                by_id[source_id] = {
+                    **match,
+                    "so_doan_dang_chu_y": 0,
+                    "thu_hang": len(by_id) + 1,
+                    "diem_tu_vung_cao_nhat": match.get("lexical_score"),
+                    "diem_ngu_nghia_cao_nhat": match.get("semantic_score"),
+                    "diem_tong_hop_cao_nhat": match.get("similarity_score"),
+                }
+    for source_id, count in counts.items():
+        if source_id in by_id:
+            by_id[source_id]["so_doan_dang_chu_y"] = max(
+                int(by_id[source_id].get("so_doan_dang_chu_y", 0)), count
+            )
+    return list(by_id.values())
 
 
 def _match_for_source(segment: dict, source_id: str | None = None) -> dict | None:
@@ -79,7 +115,7 @@ def _select_source(source_id: str, order: int | None) -> None:
 
 
 def _document_html(text: str, segments: list[dict], top_references: list[dict], selected_order: int | None, level_filter: str, source_filter: str | None, font_size: int) -> str:
-    source_indices = _source_index_map(top_references)
+    source_indices = _source_index_map(top_references, segments)
     rows = []
     cursor = 0
     for segment in sorted(segments, key=lambda row: int(row.get("thu_tu_doan", 0))):
@@ -337,6 +373,8 @@ def render_results_page() -> None:
         st.markdown(f"<div class='clean-state'>{clean_ring}<div><strong>Không có nguồn nào vượt ngưỡng đánh dấu</strong><p>Không tìm thấy câu có điểm kết hợp đạt ngưỡng {format_number(threshold*100,0)}%.</p></div></div>", unsafe_allow_html=True)
         st.caption(NOTICE)
         return
+
+    references = _complete_reference_list(references, segments)
 
     orders = [int(seg.get("thu_tu_doan", 0)) for seg in suspicious]
     selected_order = st.session_state.get("results_selected_sentence", orders[0])
