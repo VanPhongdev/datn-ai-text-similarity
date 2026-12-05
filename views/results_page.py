@@ -1,6 +1,7 @@
-"""Trang 2: Hiển thị kết quả kiểm tra, tỷ lệ trùng lặp tổng thể và các đoạn nghi ngờ."""
+"""Trang đọc kết quả tương đồng và đối chiếu nguồn."""
 
-import pandas as pd
+import html
+
 import streamlit as st
 
 from plagiarism_checker.history_repository import (
@@ -9,8 +10,9 @@ from plagiarism_checker.history_repository import (
 )
 from views.ui_shared import (
     STATUS_LABELS,
-    build_highlighted_html,
-    format_category,
+    format_datetime,
+    format_missing,
+    format_percent,
     format_source,
     get_system_resources,
     navigate_to,
@@ -19,23 +21,7 @@ from views.ui_shared import (
 )
 
 
-def _overall_level_meta(score_pct: float) -> tuple[str, str]:
-    if score_pct >= 50.0:
-        return "level-high", "Mức độ trùng lặp cao"
-    if score_pct >= 20.0:
-        return "level-medium", "Mức độ trùng lặp trung bình"
-    return "level-low", "Mức độ trùng lặp thấp"
-
-
-def _severity_label(severity: str, flagged: int) -> str:
-    if flagged != 1:
-        return "Bình thường"
-    if severity == "high":
-        return "Nghi ngờ cao"
-    return "Nghi ngờ trung bình"
-
-
-def _load_active_result(metadata_by_key: dict) -> dict | None:
+def _load_active_result(metadata_by_key: dict) -> tuple[dict | None, str | None]:
     selected_id = st.session_state.get("selected_check_id")
     cached_result = st.session_state.get("active_check_result")
 
@@ -44,18 +30,105 @@ def _load_active_result(metadata_by_key: dict) -> dict | None:
         and selected_id is not None
         and cached_result.get("ma_lan_kiem_tra") == selected_id
     ):
-        return cached_result
+        return cached_result, None
 
     if selected_id is None:
         selected_id = get_latest_check_id()
         if selected_id is None:
-            return None
+            return None, "empty"
         st.session_state["selected_check_id"] = selected_id
 
     detail = get_check_detail(selected_id, metadata_by_key=metadata_by_key)
-    if detail is not None:
-        st.session_state["active_check_result"] = detail
-    return detail
+    if detail is None:
+        return None, "missing"
+
+    st.session_state["active_check_result"] = detail
+    return detail, None
+
+
+def _build_safe_highlighted_document(
+    original_text: str,
+    normalized_text: str,
+    flagged_segments: list[dict],
+) -> str | None:
+    """Tạo HTML tô sáng chỉ khi span khớp chính xác với văn bản gốc."""
+    if not original_text or original_text != normalized_text or not flagged_segments:
+        return None
+
+    spans = []
+    for segment in flagged_segments:
+        try:
+            start = int(segment["vi_tri_bat_dau"])
+            end = int(segment["vi_tri_ket_thuc"])
+            sentence_order = int(segment["thu_tu_doan"])
+        except (KeyError, TypeError, ValueError):
+            return None
+
+        if start < 0 or end <= start or end > len(original_text):
+            return None
+        if original_text[start:end] != segment.get("noi_dung_chuan_hoa"):
+            return None
+        spans.append((start, end, sentence_order))
+
+    spans.sort(key=lambda item: item[0])
+    cursor = 0
+    parts = [
+        "<div class='highlight-box' style='white-space: pre-wrap;'>"
+    ]
+    for start, end, sentence_order in spans:
+        if start < cursor:
+            return None
+        parts.append(html.escape(original_text[cursor:start]))
+        label = f"Câu nghi ngờ #{sentence_order + 1}"
+        safe_label = html.escape(label, quote=True)
+        parts.append(
+            f"<mark class='hl-medium' title='{safe_label}' "
+            f"aria-label='{safe_label}'>"
+            f"{html.escape(original_text[start:end])}</mark>"
+        )
+        cursor = end
+
+    parts.append(html.escape(original_text[cursor:]))
+    parts.append("</div>")
+    return "".join(parts)
+
+
+def _sentence_label(segment: dict) -> str:
+    try:
+        sentence_number = int(segment.get("thu_tu_doan")) + 1
+    except (TypeError, ValueError):
+        sentence_number = None
+    label = format_missing(segment.get("noi_dung_goc"))
+    return f"Câu #{format_missing(sentence_number)}: {label}"
+
+
+def _render_reference_matches(check_id, sentence_order, matches: list[dict]) -> None:
+    if not matches:
+        st.info("Chưa có nguồn trùng khớp được lưu cho câu này.")
+        return
+
+    for index, match in enumerate(matches):
+        if index:
+            st.divider()
+
+        st.text(f"Mã nguồn: {format_missing(match.get('pair_id'))}")
+        st.text(f"Mã đoạn: {format_missing(match.get('ma_doan'))}")
+        st.text(
+            "Điểm tương đồng: "
+            f"{format_percent(match.get('similarity_percentage'))}"
+        )
+
+        reference_text = match.get("reference_text")
+        if isinstance(reference_text, str) and reference_text.strip():
+            st.text_area(
+                "Đoạn trích tham chiếu",
+                value=reference_text,
+                height=180,
+                disabled=True,
+                key=f"reference_text_{check_id}_{sentence_order}_{index}",
+            )
+        else:
+            st.text("Đoạn trích tham chiếu: —")
 
 
 def render_results_page() -> None:
@@ -63,259 +136,168 @@ def render_results_page() -> None:
     render_sidebar_summary(resources)
 
     render_page_header(
-        "Kết quả kiểm tra trùng lặp",
-        "Tổng quan tỷ lệ trùng lặp của văn bản đầu vào, vị trí các đoạn nghi ngờ "
-        "và đối chiếu chi tiết với kho văn bản tham chiếu.",
+        "Kết quả tương đồng",
+        "Xem văn bản đã nộp, các câu nghi ngờ và những đoạn tham chiếu liên quan.",
     )
 
     try:
-        result = _load_active_result(resources.get("metadata_by_key", {}))
-    except Exception as error:
-        st.error(f"Không thể đọc chi tiết lịch sử kiểm tra: {error}")
-        return
-    if result is None:
-        st.info("Chưa có kết quả kiểm tra nào được chọn hoặc lưu trong hệ thống.")
-        if st.button("Đi tới trang Nộp văn bản", type="primary"):
-            navigate_to("submit")
-        return
-
-    summary = result["summary"]
-    config = result["config"]
-    segments = result["input_segments"]
-    top_references = result["top_references"]
-    preprocessing = result["preprocessing"]
-
-    check_id = summary.get("ma_lan_kiem_tra")
-    header_col, btn_col1, btn_col2 = st.columns([2.6, 1.0, 1.0])
-    with header_col:
-        st.markdown(
-            f"**Lần kiểm tra:** `#{check_id}` · "
-            f"**Thời gian:** {summary.get('ngay_hoan_thanh') or summary.get('ngay_tao')} · "
-            f"**Nguồn:** {format_source(summary.get('loai_nguon_dau_vao'), summary.get('ten_tap_tin_dau_vao'))} · "
-            f"**Trạng thái:** {STATUS_LABELS.get(summary.get('trang_thai', ''), summary.get('trang_thai', ''))} "
-            f"({summary.get('thoi_gian_xu_ly_ms', 0)} ms)"
+        result, result_state = _load_active_result(
+            resources.get("metadata_by_key", {})
         )
-    with btn_col1:
-        if st.button("Kiểm tra văn bản mới", width="stretch"):
+    except Exception:
+        st.error("Không tải được kết quả kiểm tra. Hãy thử lại hoặc mở lịch sử.")
+        if st.button("Mở lịch sử"):
+            navigate_to("history")
+        return
+
+    if result is None:
+        if result_state == "missing":
+            st.info(
+                "Không tìm thấy lần kiểm tra đã chọn. Lượt này có thể đã bị xóa; "
+                "hãy mở lịch sử để chọn một lượt khác."
+            )
+            if st.button("Mở lịch sử"):
+                navigate_to("history")
+        else:
+            st.info("Chưa có kết quả kiểm tra được lưu.")
+            if st.button("Tạo lần kiểm tra"):
+                navigate_to("submit")
+        return
+
+    summary = result.get("summary") or {}
+    check_id = summary.get("ma_lan_kiem_tra", result.get("ma_lan_kiem_tra"))
+    input_name = summary.get("ten_tap_tin_dau_vao")
+    source_label = format_source(
+        summary.get("loai_nguon_dau_vao"),
+        input_name,
+    )
+    completed_at = summary.get("ngay_hoan_thanh") or summary.get("ngay_tao")
+
+    st.text(f"Lần kiểm tra #{format_missing(check_id)}")
+    st.text(f"Tài liệu: {format_missing(input_name, 'Văn bản đã nộp')}")
+    st.text(f"Nguồn đầu vào: {source_label}")
+    st.text(f"Thời điểm: {format_datetime(completed_at)}")
+    check_status = summary.get("trang_thai")
+    st.text(
+        "Trạng thái: "
+        f"{STATUS_LABELS.get(check_status, format_missing(check_status))}"
+    )
+    overall_score = (
+        summary.get("diem_tong_the") if check_status in (None, "success") else None
+    )
+    st.metric("Tỷ lệ trùng lặp", format_percent(overall_score))
+    st.caption(
+        "Điểm tương đồng là chỉ số hỗ trợ rà soát, "
+        "không phải kết luận tự động về hành vi đạo văn."
+    )
+
+    action_col, history_col, _ = st.columns([1, 1, 3])
+    with action_col:
+        if st.button("Tạo lần kiểm tra mới", width="stretch"):
             navigate_to("submit")
-    with btn_col2:
-        if st.button("Tra cứu lịch sử", width="stretch"):
+    with history_col:
+        if st.button("Mở lịch sử", width="stretch"):
             navigate_to("history")
 
-    st.divider()
+    segments = result.get("input_segments") or []
+    flagged_segments = [
+        segment
+        for segment in segments
+        if segment.get("dang_chu_y") == 1
+    ]
+    original_text = summary.get("van_ban_goc_dau_vao")
+    normalized_text = summary.get("van_ban_chuan_hoa_dau_vao")
+    if not isinstance(original_text, str) or not original_text:
+        original_text = "—"
+    if not isinstance(normalized_text, str):
+        normalized_text = ""
 
-    # 1. Tỷ lệ trùng lặp tổng thể
-    st.subheader("1. Tỷ lệ trùng lặp tổng thể")
-    overall_pct = float(summary["diem_tong_the"])
-    level_class, level_label = _overall_level_meta(overall_pct)
-
-    st.markdown(
-        f"""
-        <div class="overall-banner {level_class}">
-            <div style="font-size:0.9rem; color:#475569;">Đánh giá tổng thể</div>
-            <div style="font-size:1.55rem; font-weight:700; color:#0f172a;">
-                {overall_pct:.2f}% — {level_label}
-            </div>
-            <div style="font-size:0.9rem; color:#334155; margin-top:0.25rem;">
-                Tỷ lệ đơn vị/token nằm trong các câu vượt ngưỡng ({summary['tong_do_dai_danh_dau']} / {summary['tong_do_dai_dau_vao']} đơn vị).
-                Đơn vị được đếm theo bộ tách từ tiếng Việt và có thể bao gồm dấu câu. Ngưỡng câu: {config['nguong_danh_dau']:.0%}; phân loại tổng thể dùng các mốc cố định 20% và 50%.
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-    st.progress(min(max(overall_pct / 100.0, 0.0), 1.0))
-    st.caption(
-        "Mức thấp/trung bình/cao được phân loại theo các mốc cố định 20% và 50%; "
-        "ngưỡng người dùng chọn chỉ quyết định câu nào được đánh dấu."
+    highlighted_document = _build_safe_highlighted_document(
+        original_text,
+        normalized_text,
+        flagged_segments,
     )
 
-    kpi1, kpi2, kpi3, kpi4 = st.columns(4)
-    kpi1.metric("Tỷ lệ trùng lặp tổng thể", f"{overall_pct:.2f}%")
-    kpi2.metric(
-        "Điểm Hybrid trung bình theo độ dài",
-        f"{summary['diem_trung_binh_ket_hop']:.2f}%",
-    )
-    kpi3.metric(
-        "Điểm Hybrid cao nhất",
-        f"{summary['diem_ket_hop_cao_nhat']:.2f}%",
-    )
-    kpi4.metric(
-        "Số câu vượt ngưỡng / tổng số câu",
-        f"{summary['so_cau_dang_chu_y']} / {summary['so_cau_dau_vao']}",
-    )
-
-    st.divider()
-
-    # 2. Văn bản đầu vào được tô màu các đoạn nghi ngờ
-    st.subheader("2. Văn bản đầu vào và vùng nghi ngờ trùng lặp")
-    st.markdown(
-        """
-        <div class="legend-row">
-            <span class="legend-chip"><span class="legend-dot" style="background:#fee2e2; border:1px solid #dc2626;"></span>Nghi ngờ cao</span>
-            <span class="legend-chip"><span class="legend-dot" style="background:#fef3c7; border:1px solid #d97706;"></span>Nghi ngờ trung bình (vượt ngưỡng)</span>
-            <span class="legend-chip"><span class="legend-dot" style="background:#ffffff; border:1px solid #cbd5e1;"></span>Dưới ngưỡng đánh dấu</span>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-    st.markdown(
-        build_highlighted_html(
-            summary["van_ban_chuan_hoa_dau_vao"] or "",
-            segments,
-        ),
-        unsafe_allow_html=True,
-    )
-
-    st.write("")
-
-    # 3. Chi tiết phân tích theo Tab
-    tab_segments, tab_refs, tab_preprocess = st.tabs([
-        "Đoạn văn bản nghi ngờ trùng lặp",
-        "Tài liệu tham chiếu khớp nhất",
-        "Kết quả tiền xử lý",
-    ])
-
-    with tab_segments:
-        filter_col, sort_col = st.columns(2)
-        with filter_col:
-            show_mode = st.radio(
-                "Phạm vi câu hiển thị",
-                options=["Chỉ hiển thị câu nghi ngờ", "Hiển thị tất cả các câu"],
-                horizontal=True,
-                key="results_segment_filter",
-            )
-        with sort_col:
-            sort_mode = st.radio(
-                "Thứ tự sắp xếp",
-                options=["Điểm kết hợp giảm dần", "Theo thứ tự trong văn bản"],
-                horizontal=True,
-                key="results_segment_sort",
-            )
-
-        filtered_segments = (
-            [seg for seg in segments if seg["dang_chu_y"] == 1]
-            if show_mode == "Chỉ hiển thị câu nghi ngờ"
-            else list(segments)
-        )
-
-        if sort_mode == "Điểm kết hợp giảm dần":
-            filtered_segments.sort(
-                key=lambda item: item["diem_tong_hop_tot_nhat"],
-                reverse=True,
-            )
+    document_col, source_col = st.columns([2, 1], gap="large")
+    with document_col:
+        st.subheader("Văn bản đã nộp")
+        if highlighted_document is not None:
+            st.caption("Đường gạch dưới đánh dấu câu nghi ngờ.")
+            st.markdown(highlighted_document, unsafe_allow_html=True)
         else:
-            filtered_segments.sort(key=lambda item: item["thu_tu_doan"])
-
-        if not filtered_segments:
-            st.success(
-                "Không có câu nào vượt ngưỡng đánh dấu "
-                f"{config['nguong_danh_dau']:.0%}. Bạn có thể chuyển sang "
-                "chế độ 'Hiển thị tất cả các câu' để xem điểm đối chiếu chi tiết."
+            st.text_area(
+                "Văn bản gốc",
+                value=original_text,
+                height=520,
+                disabled=True,
             )
-        else:
-            for seg in filtered_segments:
-                sentence_num = int(seg["thu_tu_doan"]) + 1
-                badge = _severity_label(seg["severity"], seg["dang_chu_y"])
-                preview = seg["noi_dung_chuan_hoa"]
-                short_preview = (
-                    f"{preview[:85]}..." if len(preview) > 85 else preview
+            if flagged_segments:
+                st.info(
+                    "Văn bản gốc được giữ nguyên. Vị trí câu được lưu trên bản "
+                    "chuẩn hóa nên không thể tô trực tiếp một cách chắc chắn; "
+                    "các câu nghi ngờ được liệt kê riêng bên dưới."
                 )
-                with st.expander(
-                    f"Câu #{sentence_num} · {badge} · Hybrid: {seg['similarity_percentage']:.2f}% — {short_preview}",
-                    expanded=(seg["dang_chu_y"] == 1),
-                ):
-                    st.markdown(f"**Nội dung câu đầu vào:** {seg['noi_dung_goc']}")
-                    m1, m2, m3, m4 = st.columns(4)
-                    m1.metric("TF-IDF / Cosine", f"{seg['diem_tu_vung_tot_nhat'] * 100:.2f}%")
-                    m2.metric(
-                        "SBERT / Cosine gốc",
-                        f"{seg['diem_ngu_nghia_cosine_tot_nhat'] * 100:.2f}%",
-                    )
-                    m3.metric(
-                        "SBERT sau cắt về 0",
-                        f"{seg['diem_ngu_nghia_sau_cat_tot_nhat'] * 100:.2f}%",
-                    )
-                    m4.metric("Điểm Hybrid", f"{seg['similarity_percentage']:.2f}%")
 
-                    matches = seg.get("matches", [])
-                    if not matches:
-                        st.info("Không tìm thấy đoạn tham chiếu tương ứng.")
-                    else:
-                        st.markdown("**Top đoạn tham chiếu đối chiếu:**")
-                        for rank, match in enumerate(matches, start=1):
-                            flag_text = "⚠️ Vượt ngưỡng" if match["dang_chu_y"] == 1 else "Dưới ngưỡng"
-                            st.markdown(
-                                f"- **#{rank} · {match['pair_id']}** ({format_category(match.get('category'))}) · "
-                                f"Hybrid: **{match['similarity_percentage']:.2f}%** · "
-                                f"TF-IDF: {match['lexical_score'] * 100:.2f}% · "
-                                f"SBERT: {match['raw_semantic_score'] * 100:.2f}% · {flag_text}"
-                            )
-                            st.progress(min(max(match["similarity_score"], 0.0), 1.0))
-                            st.caption(match["reference_text"])
-
-    with tab_refs:
-        if not top_references:
-            st.info("Chưa có tài liệu tham chiếu nào được xếp hạng cho lần kiểm tra này.")
+        if not flagged_segments:
+            if check_status == "success":
+                st.info(
+                    "Không có câu nào được đánh dấu nghi ngờ trong lần kiểm tra này."
+                )
+            else:
+                st.info("Lần kiểm tra chưa hoàn tất; chưa có dữ liệu tương đồng.")
+            selected_segment = None
         else:
-            ref_table = pd.DataFrame([
-                {
-                    "Hạng": ref["thu_hang"],
-                    "Mã tài liệu": ref["pair_id"],
-                    "Phân loại": format_category(ref.get("category")),
-                    "Số câu vượt ngưỡng": ref["so_doan_dang_chu_y"],
-                    "TF-IDF cao nhất (%)": round(ref["diem_tu_vung_cao_nhat"] * 100, 2),
-                    "SBERT cao nhất (%)": round(ref["diem_ngu_nghia_cao_nhat"] * 100, 2),
-                    "Hybrid cao nhất (%)": ref["similarity_percentage"],
-                }
-                for ref in top_references
-            ])
-            st.dataframe(ref_table, width="stretch", hide_index=True)
-
-            for ref in top_references:
-                with st.expander(
-                    f"#{ref['thu_hang']} · {ref['pair_id']} · "
-                    f"Kết hợp cao nhất: {ref['similarity_percentage']:.2f}%"
-                ):
-                    st.write(f"**Phân loại:** {format_category(ref.get('category'))}")
-                    st.write(f"**Số câu đầu vào vượt ngưỡng với nguồn này:** {ref['so_doan_dang_chu_y']}")
-                    st.write("**Nội dung tham chiếu:**")
-                    st.write(ref["reference_text"])
-
-    with tab_preprocess:
-        st.markdown("**Văn bản sau chuẩn hóa Unicode NFC:**")
-        st.info(preprocessing.get("normalized_text", ""))
-
-        st.markdown("**Danh sách câu đã tách và vị trí ký tự:**")
-        span_rows = [
-            {
-                "Thứ tự": seg["thu_tu_doan"] + 1,
-                "Vị trí": f"[{seg['vi_tri_bat_dau']}:{seg['vi_tri_ket_thuc']}]",
-                "Số đơn vị/token": seg["do_dai_tinh_overall"],
-                "Nội dung câu": seg["noi_dung_chuan_hoa"],
-                "Token tiếng Việt": " | ".join(
-                    preprocessing["tokenized_sentences"][seg["thu_tu_doan"]]
-                    if seg["thu_tu_doan"] < len(preprocessing.get("tokenized_sentences", []))
-                    else []
-                ),
+            segment_by_order = {
+                index: segment for index, segment in enumerate(flagged_segments)
             }
-            for seg in segments
-        ]
-        if span_rows:
-            st.dataframe(
-                pd.DataFrame(span_rows),
-                width="stretch",
-                hide_index=True,
+            selected_index = st.selectbox(
+                "Chọn câu nghi ngờ để xem nguồn tương ứng",
+                options=list(segment_by_order),
+                format_func=lambda index: _sentence_label(
+                    segment_by_order[index]
+                ),
+                key=f"selected_suspected_sentence_{check_id}",
+            )
+            selected_segment = segment_by_order[selected_index]
+            sentence_order = selected_segment.get("thu_tu_doan")
+            sentence_text = (
+                selected_segment.get("noi_dung_goc")
+                or selected_segment.get("noi_dung_chuan_hoa")
+                or "—"
+            )
+            st.text_area(
+                "Câu đang chọn",
+                value=sentence_text,
+                height=120,
+                disabled=True,
+                key=f"selected_sentence_text_{check_id}_{selected_index}",
             )
 
-    st.divider()
-    st.caption(
-        f"TF-IDF/Cosine đo tương đồng từ vựng; Sentence-BERT/Cosine đo tương đồng ngữ nghĩa. "
-        f"Điểm Hybrid = {config['alpha']:.0%} × TF-IDF + {1.0 - config['alpha']:.0%} × max(0, Sentence-BERT cosine). "
-        f"Câu được đánh dấu khi điểm Hybrid cao nhất đạt ngưỡng {config['nguong_danh_dau']:.0%}. "
-        "Tỷ lệ tổng thể là tỷ lệ đơn vị/token của các câu được đánh dấu trên toàn văn bản; số câu hiển thị là số đếm, "
-        "không phải tỷ lệ phần trăm câu. Điểm và tỷ lệ chỉ hỗ trợ rà soát, không phải xác suất hay kết luận đạo văn."
-    )
+    with source_col:
+        st.subheader("Nguồn trùng khớp")
+        if selected_segment is None:
+            if check_status == "success":
+                st.info("Chưa có câu nghi ngờ để đối chiếu nguồn.")
+            else:
+                st.info("Chưa có dữ liệu nguồn đối chiếu cho lần kiểm tra này.")
+        else:
+            st.caption(
+                "Nguồn tương ứng với câu "
+                f"#{format_missing(selected_segment.get('thu_tu_doan') + 1 if isinstance(selected_segment.get('thu_tu_doan'), int) else None)}"
+            )
+            st.caption(
+                "Điểm của câu: "
+                f"{format_percent(selected_segment.get('similarity_percentage'))}"
+            )
+            matches = selected_segment.get("matches")
+            if isinstance(matches, list):
+                _render_reference_matches(
+                    check_id,
+                    selected_segment.get("thu_tu_doan"),
+                    matches,
+                )
+            else:
+                st.info("Chưa có nguồn trùng khớp được lưu cho câu này.")
 
 
 if __name__ == "__main__":

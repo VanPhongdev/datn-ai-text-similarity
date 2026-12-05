@@ -12,8 +12,7 @@ from views.ui_shared import get_system_resources, inject_custom_styles
 
 
 st.set_page_config(
-    page_title="ĐATN - Hệ thống kiểm tra trùng lặp văn bản",
-    page_icon="📄",
+    page_title="Kiểm tra trùng lặp văn bản",
     layout="wide",
 )
 
@@ -22,8 +21,8 @@ inject_custom_styles()
 try:
     with st.spinner("Đang khởi tạo Sentence-BERT và kho văn bản tham chiếu..."):
         get_system_resources()
-except Exception as error:
-    st.error(f"Không thể khởi tạo hệ thống: {error}")
+except Exception:
+    st.error("Không thể khởi tạo hệ thống.")
     st.info(
         "Ứng dụng đã dừng khởi động nên chưa thể chạy kiểm tra hoặc lưu kết quả. "
         "Nếu model chưa có trong Hugging Face cache, hãy kết nối Internet để "
@@ -34,31 +33,38 @@ except Exception as error:
     st.stop()
 
 
+home_page = st.Page(
+    "views/history_page.py",
+    title="Trang chủ / Lịch sử",
+    url_path="lich-su",
+    default=True,
+)
 submit_page = st.Page(
     "views/submit_page.py",
-    title="Nộp văn bản",
-    icon="📝",
+    title="Tạo lần kiểm tra",
     url_path="nop-van-ban",
-    default=True,
 )
 results_page = st.Page(
     "views/results_page.py",
-    title="Kết quả kiểm tra",
-    icon="📊",
+    title="Kết quả tương đồng",
     url_path="ket-qua",
 )
-history_page = st.Page(
-    "views/history_page.py",
-    title="Lịch sử kiểm tra",
-    icon="🕘",
-    url_path="lich-su",
+report_page = st.Page(
+    "views/report_page.py",
+    title="Báo cáo",
+    url_path="bao-cao",
 )
 
 st.session_state["_nav_pages"] = {
+    "home": home_page,
+    "history": home_page,
     "submit": submit_page,
     "results": results_page,
-    "history": history_page,
+    "report": report_page,
 }
 
-navigation = st.navigation([submit_page, results_page, history_page])
+navigation = st.navigation(
+    [home_page, submit_page, results_page, report_page],
+    position="top",
+)
 navigation.run()

@@ -2,6 +2,8 @@
 
 import html
 import sys
+from datetime import datetime
+from math import isfinite
 from pathlib import Path
 
 import numpy as np
@@ -19,7 +21,7 @@ from plagiarism_checker.semantic_indexing import (
     build_reference_index,
     sync_reference_corpus,
 )
-from plagiarism_checker.semantic_matching import MODEL_NAME, SentenceBertMatcher
+from plagiarism_checker.semantic_matching import SentenceBertMatcher
 from plagiarism_checker.semantic_storage import get_reference_catalog
 
 
@@ -55,92 +57,127 @@ def format_source(source_type: str | None, file_name: str | None = None) -> str:
     return label
 
 
+def format_missing(value, fallback: str = "—") -> str:
+    if value is None or value == "":
+        return fallback
+    return str(value)
+
+
+def format_percent(value, decimal_places: int = 2) -> str:
+    if value is None:
+        return "—"
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return "—"
+    if not isfinite(number):
+        return "—"
+    return f"{number:.{decimal_places}f}".replace(".", ",") + "%"
+
+
+def format_datetime(value: str | None) -> str:
+    if not value:
+        return "—"
+    try:
+        parsed = datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        return str(value)
+    return parsed.strftime("%d/%m/%Y, %H:%M")
+
+
 def inject_custom_styles() -> None:
-    """Áp dụng bộ style thống nhất giữa các trang."""
+    """Áp dụng style trung tính dùng chung cho các trang Streamlit."""
     st.markdown(
         """
         <style>
+        :root {
+            --ui-text: #202a35;
+            --ui-muted: #5d6874;
+            --ui-border: #d7dde3;
+            --ui-surface: #ffffff;
+            --ui-page: #f6f7f8;
+            --ui-accent: #245c70;
+            --ui-highlight: #fff1b8;
+        }
+        .stApp {
+            color: var(--ui-text);
+            background: var(--ui-page);
+        }
         .block-container {
-            padding-top: 1.6rem;
-            padding-bottom: 2.5rem;
+            padding-top: 1.5rem;
+            padding-bottom: 2rem;
+            max-width: 1280px;
         }
         .thesis-header {
-            padding: 1rem 1.25rem;
-            border-radius: 12px;
-            background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
-            border: 1px solid #dbeafe;
+            padding: 0 0 1rem 0;
+            border-bottom: 1px solid var(--ui-border);
             margin-bottom: 1.25rem;
         }
         .thesis-header h1 {
-            margin: 0 0 0.25rem 0;
-            font-size: 1.65rem;
-            color: #0f172a;
+            margin: 0 0 0.35rem 0;
+            font-size: 1.75rem;
+            line-height: 1.25;
+            color: var(--ui-text);
         }
         .thesis-header p {
             margin: 0;
-            color: #475569;
-            font-size: 0.95rem;
+            color: var(--ui-muted);
+            font-size: 1rem;
+            line-height: 1.5;
         }
         .overall-banner {
-            padding: 1.1rem 1.25rem;
-            border-radius: 12px;
-            border: 1px solid #e2e8f0;
-            background-color: #ffffff;
-            margin-bottom: 1rem;
+            padding: 1rem 1.1rem;
+            border: 1px solid var(--ui-border);
+            background: var(--ui-surface);
+            margin-bottom: 0.75rem;
         }
         .overall-banner.level-low {
-            border-left: 6px solid #16a34a;
-            background-color: #f0fdf4;
+            border-left: 4px solid #567b68;
         }
         .overall-banner.level-medium {
-            border-left: 6px solid #d97706;
-            background-color: #fffbeb;
+            border-left: 4px solid #8a7446;
         }
         .overall-banner.level-high {
-            border-left: 6px solid #dc2626;
-            background-color: #fef2f2;
+            border-left: 4px solid #765d67;
         }
         .highlight-box {
-            padding: 1rem 1.2rem;
-            border-radius: 10px;
-            border: 1px solid #e2e8f0;
-            background-color: #ffffff;
-            line-height: 1.85;
-            font-size: 1rem;
-            color: #1e293b;
+            padding: 1.1rem 1.25rem;
+            border: 1px solid var(--ui-border);
+            background: var(--ui-surface);
+            line-height: 1.8;
+            font-size: 1.02rem;
+            color: var(--ui-text);
+            overflow-wrap: anywhere;
         }
         .hl-high {
-            background-color: #fee2e2;
-            color: #7f1d1d;
-            border-bottom: 2px solid #dc2626;
-            padding: 2px 5px;
-            border-radius: 4px;
+            background: #dcecf0;
+            color: #173b49;
+            border-bottom: 2px solid #47788a;
+            padding: 1px 3px;
             font-weight: 500;
         }
         .hl-medium {
-            background-color: #fef3c7;
-            color: #78350f;
-            border-bottom: 2px solid #d97706;
-            padding: 2px 5px;
-            border-radius: 4px;
+            background: var(--ui-highlight);
+            color: #463b1d;
+            border-bottom: 2px solid #a18a4d;
+            padding: 1px 3px;
             font-weight: 500;
         }
         .hl-low {
-            padding: 1px 2px;
+            padding: 0;
         }
         .hl-badge {
-            font-size: 0.75rem;
+            font-size: 0.8rem;
             font-weight: 600;
-            opacity: 0.85;
-            margin-left: 3px;
+            margin-left: 0.25rem;
         }
         .legend-row {
             display: flex;
             flex-wrap: wrap;
-            gap: 1rem;
-            margin-bottom: 0.65rem;
-            font-size: 0.88rem;
-            color: #334155;
+            gap: 0.8rem 1.25rem;
+            margin-bottom: 0.75rem;
+            font-size: 0.9rem;
+            color: var(--ui-muted);
         }
         .legend-chip {
             display: inline-flex;
@@ -150,8 +187,27 @@ def inject_custom_styles() -> None:
         .legend-dot {
             width: 12px;
             height: 12px;
-            border-radius: 3px;
+            border: 1px solid var(--ui-border);
             display: inline-block;
+        }
+        .history-record {
+            padding: 0.9rem 0;
+            border-bottom: 1px solid var(--ui-border);
+        }
+        .history-record-title {
+            margin: 0 0 0.3rem 0;
+            color: var(--ui-text);
+            font-size: 1.05rem;
+            font-weight: 600;
+        }
+        .history-record-meta {
+            color: var(--ui-muted);
+            font-size: 0.92rem;
+            line-height: 1.5;
+        }
+        button:focus-visible, a:focus-visible, input:focus-visible {
+            outline: 2px solid var(--ui-accent);
+            outline-offset: 2px;
         }
         </style>
         """,
@@ -236,29 +292,10 @@ def navigate_to(page_key: str) -> None:
         st.switch_page(target)
 
 
-def render_sidebar_summary(resources: dict) -> None:
+def render_sidebar_summary(_resources: dict) -> None:
     with st.sidebar:
-        st.markdown("### Hệ thống kiểm tra trùng lặp")
-        st.caption("ĐATN · TF-IDF + Sentence-BERT + Cosine Similarity")
-
-        catalog = resources.get("reference_catalog", [])
-        st.markdown(f"**Kho tham chiếu:** {len(catalog)} văn bản")
-        st.markdown(f"**Mô hình ngữ nghĩa:** `{MODEL_NAME.split('/')[-1]}`")
-
-        pages = st.session_state.get("_nav_pages", {})
-        if pages:
-            st.divider()
-            st.markdown("**Điều hướng nhanh**")
-            if "submit" in pages:
-                st.page_link(pages["submit"], label="Nộp văn bản", icon="📝")
-            if "results" in pages:
-                st.page_link(pages["results"], label="Kết quả kiểm tra", icon="📊")
-            if "history" in pages:
-                st.page_link(pages["history"], label="Lịch sử kiểm tra", icon="🕘")
-
-        st.divider()
         st.caption(
-            "Điểm tương đồng là chỉ số hỗ trợ rà soát thử nghiệm, "
+            "Điểm tương đồng là chỉ số hỗ trợ rà soát, "
             "không phải kết luận tự động về hành vi đạo văn."
         )
 
