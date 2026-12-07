@@ -110,6 +110,138 @@ def inject_custom_styles() -> None:
     st.markdown(
         """
         <style>
+        /* Khai báo font cục bộ hỗ trợ đầy đủ tiếng Việt */
+        @font-face {
+            font-family: 'Inter Variable';
+            font-style: normal;
+            font-display: swap;
+            font-weight: 100 900;
+            src: url('/app/static/fonts/inter-vietnamese-wght-normal.woff2') format('woff2-variations');
+            unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+        }
+        @font-face {
+            font-family: 'Inter Variable';
+            font-style: normal;
+            font-display: swap;
+            font-weight: 100 900;
+            src: url('/app/static/fonts/inter-latin-ext-wght-normal.woff2') format('woff2-variations');
+            unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+        }
+        @font-face {
+            font-family: 'Inter Variable';
+            font-style: normal;
+            font-display: swap;
+            font-weight: 100 900;
+            src: url('/app/static/fonts/inter-latin-wght-normal.woff2') format('woff2-variations');
+            unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+        }
+        @font-face {
+            font-family: 'Source Serif 4 Variable';
+            font-style: normal;
+            font-display: swap;
+            font-weight: 200 900;
+            src: url('/app/static/fonts/source-serif-4-vietnamese-wght-normal.woff2') format('woff2-variations');
+            unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+        }
+        @font-face {
+            font-family: 'Source Serif 4 Variable';
+            font-style: normal;
+            font-display: swap;
+            font-weight: 200 900;
+            src: url('/app/static/fonts/source-serif-4-latin-ext-wght-normal.woff2') format('woff2-variations');
+            unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;
+        }
+        @font-face {
+            font-family: 'Source Serif 4 Variable';
+            font-style: normal;
+            font-display: swap;
+            font-weight: 200 900;
+            src: url('/app/static/fonts/source-serif-4-latin-wght-normal.woff2') format('woff2-variations');
+            unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+        }
+        @font-face {
+            font-family: 'JetBrains Mono';
+            font-style: normal;
+            font-display: swap;
+            font-weight: 400;
+            src: url('/app/static/fonts/jetbrains-mono-vietnamese-400-normal.woff2') format('woff2');
+            unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+        }
+        @font-face {
+            font-family: 'JetBrains Mono';
+            font-style: normal;
+            font-display: swap;
+            font-weight: 400;
+            src: url('/app/static/fonts/jetbrains-mono-latin-ext-400-normal.woff2') format('woff2');
+            unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+        }
+        @font-face {
+            font-family: 'JetBrains Mono';
+            font-style: normal;
+            font-display: swap;
+            font-weight: 400;
+            src: url('/app/static/fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2');
+            unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+        }
+        @font-face {
+            font-family: 'JetBrains Mono';
+            font-style: normal;
+            font-display: swap;
+            font-weight: 600;
+            src: url('/app/static/fonts/jetbrains-mono-vietnamese-600-normal.woff2') format('woff2');
+            unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+        }
+        @font-face {
+            font-family: 'JetBrains Mono';
+            font-style: normal;
+            font-display: swap;
+            font-weight: 600;
+            src: url('/app/static/fonts/jetbrains-mono-latin-ext-600-normal.woff2') format('woff2');
+            unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+        }
+        @font-face {
+            font-family: 'JetBrains Mono';
+            font-style: normal;
+            font-display: swap;
+            font-weight: 600;
+            src: url('/app/static/fonts/jetbrains-mono-latin-600-normal.woff2') format('woff2');
+            unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+        }
+
+        /* Đồng bộ font chữ toàn hệ thống (không đè lên icon font của Streamlit) */
+        .stApp,
+        html,
+        body,
+        [data-testid="stAppViewContainer"],
+        [data-testid="stSidebar"],
+        .stMarkdown p,
+        .stMarkdown li,
+        .stTextInput input,
+        .stTextArea textarea,
+        .stSelectbox,
+        .stRadio,
+        .stButton button,
+        .stDownloadButton button,
+        div[data-testid="stMetricLabel"],
+        div[data-testid="stMetricValue"],
+        .stTabs [data-baseweb="tab"] {
+            font-family: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+        h1, h2, h3,
+        .stMarkdown h1,
+        .stMarkdown h2,
+        .stMarkdown h3,
+        [data-testid="stHeadingWithActionElements"] h1,
+        [data-testid="stHeadingWithActionElements"] h2,
+        [data-testid="stHeadingWithActionElements"] h3 {
+            font-family: "Source Serif 4 Variable", "Source Serif 4", Georgia, "Times New Roman", serif !important;
+            color: #0F172A;
+            letter-spacing: -0.01em;
+        }
+        code, pre, kbd, .stCode, .stCodeBlock code {
+            font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+        }
+
         /* Nền chính và nhịp khoảng trắng học thuật */
         .stApp {
             background-color: #F8FAFC;
@@ -144,7 +276,7 @@ def inject_custom_styles() -> None:
             margin-bottom: 0.2rem;
         }
         .sidebar-title {
-            font-family: Georgia, "Times New Roman", serif;
+            font-family: "Source Serif 4 Variable", "Source Serif 4", Georgia, "Times New Roman", serif;
             font-size: 1.12rem;
             font-weight: 700;
             color: #0F172A;
@@ -208,7 +340,7 @@ def inject_custom_styles() -> None:
             margin-bottom: 0.35rem;
         }
         .editorial-header h1 {
-            font-family: Georgia, "Times New Roman", serif;
+            font-family: "Source Serif 4 Variable", "Source Serif 4", Georgia, "Times New Roman", serif;
             font-size: 1.75rem;
             font-weight: 700;
             color: #0F172A;
@@ -262,7 +394,7 @@ def inject_custom_styles() -> None:
             margin-bottom: 0.35rem;
         }
         .academic-card h3 {
-            font-family: Georgia, "Times New Roman", serif;
+            font-family: "Source Serif 4 Variable", "Source Serif 4", Georgia, "Times New Roman", serif;
             font-size: 1.08rem;
             font-weight: 700;
             color: #0F172A;

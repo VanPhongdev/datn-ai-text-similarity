@@ -132,9 +132,9 @@ def _build_html_report(result: dict) -> str:
 <meta charset="utf-8" />
 <title>Báo cáo kiểm tra #{summary['ma_lan_kiem_tra']}</title>
 <style>
-  body {{ font-family: "Segoe UI", Arial, sans-serif; background: #F8FAFC; color: #0F172A; margin: 2rem auto; max-width: 920px; line-height: 1.6; }}
+  body {{ font-family: "Inter", "Segoe UI", Arial, sans-serif; background: #F8FAFC; color: #0F172A; margin: 2rem auto; max-width: 920px; line-height: 1.6; }}
   .card {{ background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 10px; padding: 1.5rem; margin-bottom: 1.25rem; }}
-  h1, h2 {{ font-family: Georgia, "Times New Roman", serif; color: #0F172A; }}
+  h1, h2 {{ font-family: "Source Serif 4", Georgia, "Times New Roman", serif; color: #0F172A; }}
   h1 {{ border-top: 4px solid #1E3A8A; padding-top: 0.75rem; margin-top: 0; }}
   .score {{ font-size: 2rem; font-weight: 700; color: {level_color}; }}
   table {{ width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-size: 0.92rem; }}
