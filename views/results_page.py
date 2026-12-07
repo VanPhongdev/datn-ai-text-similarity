@@ -10,6 +10,7 @@ from plagiarism_checker.history_repository import (
 from views.ui_shared import (
     STATUS_LABELS,
     build_highlighted_html,
+    classify_overall_level,
     format_category,
     format_source,
     get_system_resources,
@@ -17,14 +18,6 @@ from views.ui_shared import (
     render_page_header,
     render_sidebar_summary,
 )
-
-
-def _overall_level_meta(score_pct: float) -> tuple[str, str]:
-    if score_pct >= 50.0:
-        return "level-high", "Mức độ trùng lặp cao"
-    if score_pct >= 20.0:
-        return "level-medium", "Mức độ trùng lặp trung bình"
-    return "level-low", "Mức độ trùng lặp thấp"
 
 
 def _severity_label(severity: str, flagged: int) -> str:
@@ -66,6 +59,7 @@ def render_results_page() -> None:
         "Kết quả kiểm tra trùng lặp",
         "Tổng quan tỷ lệ trùng lặp của văn bản đầu vào, vị trí các đoạn nghi ngờ "
         "và đối chiếu chi tiết với kho văn bản tham chiếu.",
+        eyebrow="Kết quả · Phân tích & đối chiếu câu",
     )
 
     try:
@@ -86,7 +80,7 @@ def render_results_page() -> None:
     preprocessing = result["preprocessing"]
 
     check_id = summary.get("ma_lan_kiem_tra")
-    header_col, btn_col1, btn_col2 = st.columns([2.6, 1.0, 1.0])
+    header_col, btn_col1, btn_col2, btn_col3 = st.columns([2.3, 0.9, 0.9, 0.9])
     with header_col:
         st.markdown(
             f"**Lần kiểm tra:** `#{check_id}` · "
@@ -99,6 +93,9 @@ def render_results_page() -> None:
         if st.button("Kiểm tra văn bản mới", width="stretch"):
             navigate_to("submit")
     with btn_col2:
+        if st.button("Xuất báo cáo", width="stretch"):
+            navigate_to("report")
+    with btn_col3:
         if st.button("Tra cứu lịch sử", width="stretch"):
             navigate_to("history")
 
@@ -107,16 +104,16 @@ def render_results_page() -> None:
     # 1. Tỷ lệ trùng lặp tổng thể
     st.subheader("1. Tỷ lệ trùng lặp tổng thể")
     overall_pct = float(summary["diem_tong_the"])
-    level_class, level_label = _overall_level_meta(overall_pct)
+    level_class, level_label, level_color = classify_overall_level(overall_pct)
 
     st.markdown(
         f"""
         <div class="overall-banner {level_class}">
-            <div style="font-size:0.9rem; color:#475569;">Đánh giá tổng thể</div>
-            <div style="font-size:1.55rem; font-weight:700; color:#0f172a;">
+            <div style="font-size:0.86rem; color:#475569; font-weight:600;">Đánh giá tổng thể</div>
+            <div style="font-size:1.55rem; font-weight:700; color:{level_color};">
                 {overall_pct:.2f}% — {level_label}
             </div>
-            <div style="font-size:0.9rem; color:#334155; margin-top:0.25rem;">
+            <div style="font-size:0.9rem; color:#475569; margin-top:0.25rem;">
                 Tỷ lệ đơn vị/token nằm trong các câu vượt ngưỡng ({summary['tong_do_dai_danh_dau']} / {summary['tong_do_dai_dau_vao']} đơn vị).
                 Đơn vị được đếm theo bộ tách từ tiếng Việt và có thể bao gồm dấu câu. Ngưỡng câu: {config['nguong_danh_dau']:.0%}; phân loại tổng thể dùng các mốc cố định 20% và 50%.
             </div>
@@ -152,9 +149,9 @@ def render_results_page() -> None:
     st.markdown(
         """
         <div class="legend-row">
-            <span class="legend-chip"><span class="legend-dot" style="background:#fee2e2; border:1px solid #dc2626;"></span>Nghi ngờ cao</span>
-            <span class="legend-chip"><span class="legend-dot" style="background:#fef3c7; border:1px solid #d97706;"></span>Nghi ngờ trung bình (vượt ngưỡng)</span>
-            <span class="legend-chip"><span class="legend-dot" style="background:#ffffff; border:1px solid #cbd5e1;"></span>Dưới ngưỡng đánh dấu</span>
+            <span class="legend-chip"><span class="legend-dot" style="background:#FEE2E2; border:1px solid #B91C1C;"></span>Nghi ngờ cao (≥ 75%)</span>
+            <span class="legend-chip"><span class="legend-dot" style="background:#FEF3C7; border:1px solid #B45309;"></span>Nghi ngờ trung bình (vượt ngưỡng)</span>
+            <span class="legend-chip"><span class="legend-dot" style="background:#F0FDFA; border:1px solid #0F766E;"></span>Dưới ngưỡng đánh dấu (An toàn)</span>
         </div>
         """,
         unsafe_allow_html=True,

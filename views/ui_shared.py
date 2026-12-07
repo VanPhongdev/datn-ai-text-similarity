@@ -1,4 +1,4 @@
-"""Thành phần dùng chung cho các trang giao diện Streamlit."""
+"""Thành phần dùng chung và hệ thống giao diện Modern Academic Editorial."""
 
 import html
 import sys
@@ -23,6 +23,26 @@ from plagiarism_checker.semantic_matching import MODEL_NAME, SentenceBertMatcher
 from plagiarism_checker.semantic_storage import get_reference_catalog
 
 
+PALETTE = {
+    "bg": "#F8FAFC",
+    "surface": "#FFFFFF",
+    "border": "#E2E8F0",
+    "border_strong": "#CBD5E1",
+    "text": "#0F172A",
+    "text_muted": "#475569",
+    "accent": "#1E3A8A",
+    "accent_soft": "#EFF6FF",
+    "low": "#0F766E",
+    "low_bg": "#F0FDFA",
+    "low_border": "#99F6E4",
+    "medium": "#B45309",
+    "medium_bg": "#FFFBEB",
+    "medium_border": "#FDE68A",
+    "high": "#B91C1C",
+    "high_bg": "#FEF2F2",
+    "high_border": "#FECACA",
+}
+
 CATEGORY_LABELS = {
     "direct_copy": "Sao chép trực tiếp",
     "word_change": "Thay đổi từ ngữ",
@@ -41,6 +61,15 @@ STATUS_LABELS = {
     "failed": "Thất bại",
 }
 
+NAV_ITEMS = [
+    ("home", "Trang chủ", "🏠"),
+    ("submit", "Kiểm tra mới", "📝"),
+    ("results", "Kết quả", "📊"),
+    ("history", "Lịch sử", "🕘"),
+    ("report", "Báo cáo", "📑"),
+    ("methodology", "Phương pháp & đánh giá", "🔬"),
+]
+
 
 def format_category(category: str | None) -> str:
     if not category:
@@ -55,72 +84,265 @@ def format_source(source_type: str | None, file_name: str | None = None) -> str:
     return label
 
 
+def classify_overall_level(score_pct: float) -> tuple[str, str, str]:
+    """Trả về (css_class, nhãn_mức_độ, mã_màu) theo các mốc 20% và 50%."""
+    if score_pct >= 50.0:
+        return "level-high", "Mức độ trùng lặp cao — Đáng chú ý", PALETTE["high"]
+    if score_pct >= 20.0:
+        return "level-medium", "Mức độ trùng lặp trung bình — Cần rà soát", PALETTE["medium"]
+    return "level-low", "Mức độ trùng lặp thấp — An toàn", PALETTE["low"]
+
+
+def init_session_state() -> None:
+    """Đảm bảo các khóa trạng thái dùng chung luôn được khởi tạo nhất quán."""
+    defaults = {
+        "selected_check_id": None,
+        "active_check_result": None,
+        "submit_text_input": "",
+    }
+    for key, default_val in defaults.items():
+        if key not in st.session_state:
+            st.session_state[key] = default_val
+
+
 def inject_custom_styles() -> None:
-    """Áp dụng bộ style thống nhất giữa các trang."""
+    """Áp dụng hệ thống CSS Modern Academic Editorial tương thích Streamlit."""
     st.markdown(
         """
         <style>
+        /* Nền chính và nhịp khoảng trắng học thuật */
+        .stApp {
+            background-color: #F8FAFC;
+            color: #0F172A;
+        }
         .block-container {
-            padding-top: 1.6rem;
-            padding-bottom: 2.5rem;
+            max-width: 1200px;
+            padding-top: 2rem;
+            padding-bottom: 3rem;
         }
-        .thesis-header {
-            padding: 1rem 1.25rem;
-            border-radius: 12px;
-            background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
-            border: 1px solid #dbeafe;
-            margin-bottom: 1.25rem;
+
+        /* Sidebar trái gọn gàng, phân tách bằng viền mỏng */
+        section[data-testid="stSidebar"] {
+            background-color: #FFFFFF;
+            border-right: 1px solid #E2E8F0;
         }
-        .thesis-header h1 {
-            margin: 0 0 0.25rem 0;
-            font-size: 1.65rem;
-            color: #0f172a;
+        section[data-testid="stSidebar"] .block-container {
+            padding-top: 1.5rem;
+            padding-bottom: 1.5rem;
         }
-        .thesis-header p {
+        .sidebar-brand {
+            padding-bottom: 0.9rem;
+            margin-bottom: 0.9rem;
+            border-bottom: 1px solid #E2E8F0;
+        }
+        .sidebar-eyebrow {
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #1E3A8A;
+            margin-bottom: 0.2rem;
+        }
+        .sidebar-title {
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: 1.12rem;
+            font-weight: 700;
+            color: #0F172A;
+            line-height: 1.3;
+            margin: 0;
+        }
+        .sidebar-sub {
+            font-size: 0.8rem;
+            color: #475569;
+            margin-top: 0.2rem;
+        }
+        .sidebar-section-label {
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: #475569;
+            margin: 0.75rem 0 0.35rem 0;
+        }
+        .sidebar-meta-card {
+            background-color: #F8FAFC;
+            border: 1px solid #E2E8F0;
+            border-radius: 8px;
+            padding: 0.75rem 0.85rem;
+            font-size: 0.82rem;
+            color: #475569;
+            line-height: 1.55;
+        }
+        .sidebar-meta-card strong {
+            color: #0F172A;
+        }
+
+        /* Liên kết điều hướng trong sidebar */
+        section[data-testid="stSidebar"] a[data-testid="stPageLink-NavLink"] {
+            border-radius: 6px;
+            padding: 0.42rem 0.65rem;
+            margin-bottom: 0.15rem;
+            border: 1px solid transparent;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+        section[data-testid="stSidebar"] a[data-testid="stPageLink-NavLink"]:hover {
+            background-color: #F8FAFC;
+            border-color: #E2E8F0;
+        }
+
+        /* Tiêu đề trang kiểu Editorial */
+        .editorial-header {
+            background-color: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-top: 3px solid #1E3A8A;
+            border-radius: 10px;
+            padding: 1.25rem 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+        .editorial-eyebrow {
+            font-size: 0.74rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #1E3A8A;
+            margin-bottom: 0.35rem;
+        }
+        .editorial-header h1 {
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: #0F172A;
+            margin: 0 0 0.35rem 0;
+            line-height: 1.25;
+        }
+        .editorial-header p {
             margin: 0;
             color: #475569;
             font-size: 0.95rem;
+            line-height: 1.55;
         }
+
+        /* Thẻ nội dung & KPI phẳng, viền mỏng */
+        div[data-testid="stMetric"] {
+            background-color: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 10px;
+            padding: 0.85rem 1rem;
+        }
+        div[data-testid="stMetricLabel"] {
+            color: #475569;
+            font-size: 0.82rem;
+            font-weight: 600;
+        }
+        div[data-testid="stMetricValue"] {
+            color: #0F172A;
+            font-size: 1.45rem;
+            font-weight: 700;
+        }
+        div[data-testid="stVerticalBlockBorderWrapper"] > div {
+            background-color: #FFFFFF;
+            border-color: #E2E8F0 !important;
+            border-radius: 10px;
+        }
+
+        /* Thẻ học thuật tùy chỉnh */
+        .academic-card {
+            background-color: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 10px;
+            padding: 1.15rem 1.3rem;
+            height: 100%;
+        }
+        .academic-card-kicker {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #1E3A8A;
+            margin-bottom: 0.35rem;
+        }
+        .academic-card h3 {
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: 1.08rem;
+            font-weight: 700;
+            color: #0F172A;
+            margin: 0 0 0.45rem 0;
+        }
+        .academic-card p {
+            color: #475569;
+            font-size: 0.9rem;
+            line-height: 1.55;
+            margin: 0;
+        }
+
+        /* Banner đánh giá tổng thể phân tầng theo 3 màu chuẩn */
         .overall-banner {
-            padding: 1.1rem 1.25rem;
-            border-radius: 12px;
-            border: 1px solid #e2e8f0;
-            background-color: #ffffff;
+            padding: 1.15rem 1.35rem;
+            border-radius: 10px;
+            border: 1px solid #E2E8F0;
+            background-color: #FFFFFF;
             margin-bottom: 1rem;
         }
         .overall-banner.level-low {
-            border-left: 6px solid #16a34a;
-            background-color: #f0fdf4;
+            border-left: 5px solid #0F766E;
+            background-color: #F0FDFA;
         }
         .overall-banner.level-medium {
-            border-left: 6px solid #d97706;
-            background-color: #fffbeb;
+            border-left: 5px solid #B45309;
+            background-color: #FFFBEB;
         }
         .overall-banner.level-high {
-            border-left: 6px solid #dc2626;
-            background-color: #fef2f2;
+            border-left: 5px solid #B91C1C;
+            background-color: #FEF2F2;
         }
+
+        /* Huy hiệu phân tầng mức độ trùng lặp */
+        .severity-pill {
+            display: inline-block;
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 0.18rem 0.6rem;
+            border-radius: 999px;
+            border: 1px solid transparent;
+        }
+        .severity-pill.low {
+            color: #0F766E;
+            background-color: #F0FDFA;
+            border-color: #99F6E4;
+        }
+        .severity-pill.medium {
+            color: #B45309;
+            background-color: #FFFBEB;
+            border-color: #FDE68A;
+        }
+        .severity-pill.high {
+            color: #B91C1C;
+            background-color: #FEF2F2;
+            border-color: #FECACA;
+        }
+
+        /* Vùng hiển thị văn bản được tô màu nghi ngờ */
         .highlight-box {
-            padding: 1rem 1.2rem;
+            padding: 1.2rem 1.35rem;
             border-radius: 10px;
-            border: 1px solid #e2e8f0;
-            background-color: #ffffff;
-            line-height: 1.85;
-            font-size: 1rem;
-            color: #1e293b;
+            border: 1px solid #E2E8F0;
+            background-color: #FFFFFF;
+            line-height: 1.9;
+            font-size: 0.98rem;
+            color: #0F172A;
         }
         .hl-high {
-            background-color: #fee2e2;
-            color: #7f1d1d;
-            border-bottom: 2px solid #dc2626;
+            background-color: #FEE2E2;
+            color: #7F1D1D;
+            border-bottom: 2px solid #B91C1C;
             padding: 2px 5px;
             border-radius: 4px;
             font-weight: 500;
         }
         .hl-medium {
-            background-color: #fef3c7;
-            color: #78350f;
-            border-bottom: 2px solid #d97706;
+            background-color: #FEF3C7;
+            color: #78350F;
+            border-bottom: 2px solid #B45309;
             padding: 2px 5px;
             border-radius: 4px;
             font-weight: 500;
@@ -129,23 +351,23 @@ def inject_custom_styles() -> None:
             padding: 1px 2px;
         }
         .hl-badge {
-            font-size: 0.75rem;
-            font-weight: 600;
-            opacity: 0.85;
+            font-size: 0.74rem;
+            font-weight: 700;
+            opacity: 0.88;
             margin-left: 3px;
         }
         .legend-row {
             display: flex;
             flex-wrap: wrap;
-            gap: 1rem;
-            margin-bottom: 0.65rem;
-            font-size: 0.88rem;
-            color: #334155;
+            gap: 1.1rem;
+            margin-bottom: 0.75rem;
+            font-size: 0.86rem;
+            color: #475569;
         }
         .legend-chip {
             display: inline-flex;
             align-items: center;
-            gap: 0.4rem;
+            gap: 0.45rem;
         }
         .legend-dot {
             width: 12px;
@@ -153,16 +375,69 @@ def inject_custom_styles() -> None:
             border-radius: 3px;
             display: inline-block;
         }
+
+        /* Bảng & Tabs tinh gọn */
+        .stTabs [data-baseweb="tab-list"] {
+            gap: 0.4rem;
+            border-bottom: 1px solid #E2E8F0;
+        }
+        .stTabs [data-baseweb="tab"] {
+            padding: 0.55rem 0.95rem;
+            font-weight: 600;
+            color: #475569;
+        }
+        .stTabs [aria-selected="true"] {
+            color: #1E3A8A !important;
+        }
+
+        /* Nút chính nhấn màu xanh hải quân trầm */
+        .stButton > button[kind="primary"] {
+            background-color: #1E3A8A;
+            border-color: #1E3A8A;
+            color: #FFFFFF;
+            font-weight: 600;
+        }
+        .stButton > button[kind="primary"]:hover {
+            background-color: #172554;
+            border-color: #172554;
+        }
+        .stButton > button[kind="secondary"],
+        .stDownloadButton > button {
+            background-color: #FFFFFF;
+            border: 1px solid #CBD5E1;
+            color: #0F172A;
+            font-weight: 500;
+        }
+        .stButton > button[kind="secondary"]:hover,
+        .stDownloadButton > button:hover {
+            border-color: #1E3A8A;
+            color: #1E3A8A;
+        }
+
+        /* Expander & DataFrame viền mỏng */
+        div[data-testid="stExpander"] {
+            background-color: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 8px;
+        }
+        hr {
+            border-color: #E2E8F0;
+        }
         </style>
         """,
         unsafe_allow_html=True,
     )
 
 
-def render_page_header(title: str, subtitle: str) -> None:
+def render_page_header(
+    title: str,
+    subtitle: str,
+    eyebrow: str = "Hệ thống đối chiếu trùng lặp văn bản tiếng Việt",
+) -> None:
     st.markdown(
         f"""
-        <div class="thesis-header">
+        <div class="editorial-header">
+            <div class="editorial-eyebrow">{html.escape(eyebrow)}</div>
             <h1>{html.escape(title)}</h1>
             <p>{html.escape(subtitle)}</p>
         </div>
@@ -223,6 +498,7 @@ def initialize_system_resources() -> dict:
 
 
 def get_system_resources() -> dict:
+    init_session_state()
     test_resources = st.session_state.get("_test_resources")
     if test_resources is not None:
         return test_resources
@@ -237,29 +513,49 @@ def navigate_to(page_key: str) -> None:
 
 
 def render_sidebar_summary(resources: dict) -> None:
+    init_session_state()
     with st.sidebar:
-        st.markdown("### Hệ thống kiểm tra trùng lặp")
-        st.caption("ĐATN · TF-IDF + Sentence-BERT + Cosine Similarity")
-
-        catalog = resources.get("reference_catalog", [])
-        st.markdown(f"**Kho tham chiếu:** {len(catalog)} văn bản")
-        st.markdown(f"**Mô hình ngữ nghĩa:** `{MODEL_NAME.split('/')[-1]}`")
+        st.markdown(
+            """
+            <div class="sidebar-brand">
+                <div class="sidebar-eyebrow">ĐATN · Academic Editorial</div>
+                <div class="sidebar-title">Kiểm tra trùng lặp văn bản</div>
+                <div class="sidebar-sub">TF-IDF · Sentence-BERT · Hybrid Cosine</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
         pages = st.session_state.get("_nav_pages", {})
         if pages:
-            st.divider()
-            st.markdown("**Điều hướng nhanh**")
-            if "submit" in pages:
-                st.page_link(pages["submit"], label="Nộp văn bản", icon="📝")
-            if "results" in pages:
-                st.page_link(pages["results"], label="Kết quả kiểm tra", icon="📊")
-            if "history" in pages:
-                st.page_link(pages["history"], label="Lịch sử kiểm tra", icon="🕘")
+            st.markdown("<div class='sidebar-section-label'>Điều hướng</div>", unsafe_allow_html=True)
+            for key, label, icon in NAV_ITEMS:
+                if key in pages:
+                    st.page_link(pages[key], label=label, icon=icon)
+
+        st.markdown("<div class='sidebar-section-label'>Thông số hệ thống</div>", unsafe_allow_html=True)
+        catalog = resources.get("reference_catalog", [])
+        selected_id = st.session_state.get("selected_check_id")
+        active_line = (
+            f"<div><strong>Phiên đang xem:</strong> #{selected_id}</div>"
+            if selected_id is not None
+            else "<div><strong>Phiên đang xem:</strong> Chưa chọn</div>"
+        )
+        st.markdown(
+            f"""
+            <div class="sidebar-meta-card">
+                <div><strong>Kho tham chiếu:</strong> {len(catalog)} văn bản</div>
+                <div><strong>Mô hình:</strong> <code>{html.escape(MODEL_NAME.split('/')[-1])}</code></div>
+                {active_line}
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
         st.divider()
         st.caption(
-            "Điểm tương đồng là chỉ số hỗ trợ rà soát thử nghiệm, "
-            "không phải kết luận tự động về hành vi đạo văn."
+            "Chỉ số tương đồng hỗ trợ rà soát học thuật thử nghiệm, "
+            "không thay thế kết luận chuyên môn về đạo văn."
         )
 
 

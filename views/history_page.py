@@ -9,6 +9,7 @@ from plagiarism_checker.history_repository import (
 )
 from views.ui_shared import (
     STATUS_LABELS,
+    classify_overall_level,
     format_source,
     get_system_resources,
     navigate_to,
@@ -25,6 +26,7 @@ def render_history_page() -> None:
         "Tra cứu lịch sử kiểm tra",
         "Xem lại danh sách các lần kiểm tra đã thực hiện, lọc theo nguồn nộp "
         "hoặc tỷ lệ trùng lặp tổng thể và mở lại báo cáo chi tiết bất kỳ lúc nào.",
+        eyebrow="Lịch sử · Lưu vết & quản lý phiên",
     )
 
     filter_col1, filter_col2, filter_col3 = st.columns([2.0, 1.0, 1.3])
@@ -128,7 +130,8 @@ def render_history_page() -> None:
             snippet = f"{snippet[:130]}..."
 
         with st.container(border=True):
-            info_col, metric_col, action_col = st.columns([2.8, 1.1, 1.1])
+            info_col, metric_col, action_col = st.columns([2.7, 1.1, 1.2])
+            _, level_label, level_color = classify_overall_level(float(record["diem_tong_the"]))
             with info_col:
                 st.markdown(
                     f"**Lần kiểm tra #{check_id}** · "
@@ -142,7 +145,13 @@ def render_history_page() -> None:
                     f"Số câu vượt ngưỡng / tổng số câu: {record['so_cau_dang_chu_y']}/{record['so_cau_dau_vao']}"
                 )
             with metric_col:
-                st.metric("Tỷ lệ trùng lặp tổng thể", f"{record['diem_tong_the']:.2f}%")
+                st.markdown(
+                    f"<div style='font-size:0.78rem; color:#475569; font-weight:600;'>Tỷ lệ trùng lặp tổng thể</div>"
+                    f"<div style='font-size:1.35rem; font-weight:700; color:{level_color};'>"
+                    f"{record['diem_tong_the']:.2f}%</div>"
+                    f"<div style='font-size:0.75rem; color:#475569;'>{level_label.split(' — ')[0]}</div>",
+                    unsafe_allow_html=True,
+                )
             with action_col:
                 if st.button(
                     "Xem kết quả",
@@ -153,6 +162,14 @@ def render_history_page() -> None:
                     st.session_state["selected_check_id"] = check_id
                     st.session_state.pop("active_check_result", None)
                     navigate_to("results")
+                if st.button(
+                    "Báo cáo",
+                    key=f"report_check_{check_id}",
+                    width="stretch",
+                ):
+                    st.session_state["selected_check_id"] = check_id
+                    st.session_state.pop("active_check_result", None)
+                    navigate_to("report")
                 if st.button(
                     "Xóa",
                     key=f"delete_check_{check_id}",
