@@ -39,9 +39,10 @@ def render_submit_page() -> None:
     render_sidebar_summary(resources)
 
     render_page_header(
-        "Nộp văn bản kiểm tra trùng lặp",
+        "Kiểm tra văn bản mới",
         "Nhập trực tiếp nội dung hoặc tải lên tệp .txt / .docx để đối chiếu "
         "với kho văn bản tham chiếu bằng TF-IDF và Sentence-BERT.",
+        eyebrow="Kiểm tra mới · Nộp & cấu hình tham số",
     )
 
     reference_catalog = resources.get("reference_catalog", [])
@@ -140,6 +141,7 @@ def render_submit_page() -> None:
                 max_value=1.0,
                 value=DEFAULT_LEXICAL_WEIGHT,
                 step=0.05,
+                key="submit_lexical_weight",
                 help="Trọng số 1 - alpha được phân bổ cho Sentence-BERT.",
             )
             st.caption(
@@ -153,6 +155,7 @@ def render_submit_page() -> None:
                 max_value=0.90,
                 value=DEFAULT_FLAG_THRESHOLD,
                 step=0.05,
+                key="submit_flag_threshold",
                 help="Các câu có điểm kết hợp >= ngưỡng này sẽ được đánh dấu nghi ngờ trùng lặp.",
             )
             st.caption(f"Ngưỡng hiện tại: **{flag_threshold:.0%}**")
@@ -163,6 +166,7 @@ def render_submit_page() -> None:
                 min_value=1,
                 max_value=max_refs,
                 value=min(DEFAULT_TOP_K, max_refs),
+                key="submit_top_k",
                 help="Số tài liệu tham chiếu có điểm cao nhất được lưu và hiển thị cho mỗi câu.",
             )
 

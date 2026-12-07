@@ -97,7 +97,13 @@ def test_multipage_submit_results_and_history_flow(monkeypatch):
         at.run()
 
         assert not at.exception
-        assert any("Nộp văn bản" in m.value for m in at.markdown)
+        assert any("Trang chủ" in m.value for m in at.markdown)
+
+        # Chuyển từ Trang chủ sang trang Kiểm tra mới
+        new_check_btn = next(b for b in at.button if b.label == "Kiểm tra mới")
+        new_check_btn.click().run()
+        assert not at.exception
+        assert any("Kiểm tra văn bản mới" in m.value for m in at.markdown)
 
         # Kiểm tra submit rỗng hiện cảnh báo
         submit_btn = next(b for b in at.button if b.label == "Kiểm tra trùng lặp")
@@ -158,6 +164,16 @@ def test_multipage_submit_results_and_history_flow(monkeypatch):
         at.switch_page("views/results_page.py").run()
         assert not at.exception
         assert any("Chưa có kết quả kiểm tra" in info.value for info in at.info)
+
+        # Kiểm tra trang Báo cáo khi DB rỗng
+        at.switch_page("views/report_page.py").run()
+        assert not at.exception
+        assert any("Chưa có lượt kiểm tra" in info.value for info in at.info)
+
+        # Kiểm tra trang Phương pháp & đánh giá
+        at.switch_page("views/methodology_page.py").run()
+        assert not at.exception
+        assert any("Quy trình xử lý 4 bước" in s.value for s in at.subheader)
     finally:
         if db_path.exists():
             db_path.unlink()
