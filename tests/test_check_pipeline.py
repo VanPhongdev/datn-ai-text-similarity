@@ -26,6 +26,7 @@ from plagiarism_checker.semantic_storage import (
     get_reference_catalog,
     save_reference_embedding,
 )
+from plagiarism_checker.user_service import register
 
 
 class _StubSemanticMatcher:
@@ -182,6 +183,7 @@ def test_full_check_and_history_sqlite_round_trip(monkeypatch):
     monkeypatch.setattr(database, "DATABASE_PATH", db_path)
 
     try:
+        database.initialize_schema()
         dataset = [
             {
                 "pair_id": "P001",
@@ -194,6 +196,11 @@ def test_full_check_and_history_sqlite_round_trip(monkeypatch):
                 "reference_text": "Học máy hỗ trợ phân tích dữ liệu lớn.",
             },
         ]
+        user_id = register(
+            "pipeline_user", "pipeline@example.com", "Pipeline User",
+            "a-strong-password", "a-strong-password",
+            acting_user_id=None,
+        )
         sync_reference_corpus(dataset)
         for idx, (seg_id, _) in enumerate(get_reference_segments()):
             vec = np.zeros(384, dtype=np.float32)
@@ -221,18 +228,19 @@ def test_full_check_and_history_sqlite_round_trip(monkeypatch):
             flag_threshold=0.50,
             top_k=2,
             persist=True,
+            user_id=user_id,
         )
 
         check_id = result["ma_lan_kiem_tra"]
         assert isinstance(check_id, int)
-        assert get_latest_check_id() == check_id
+        assert get_latest_check_id(user_id=user_id) == check_id
         assert result["summary"]["so_cau_dau_vao"] == 2
         assert result["summary"]["so_cau_dang_chu_y"] == 1
         assert 0.0 < result["summary"]["diem_tong_the"] < 100.0
         assert result["input_segments"][0]["dang_chu_y"] == 1
         assert result["input_segments"][1]["dang_chu_y"] == 0
 
-        history = list_check_history(search_query="Trí tuệ nhân tạo")
+        history = list_check_history(search_query="Trí tuệ nhân tạo", user_id=user_id)
         assert len(history) == 1
         assert history[0]["ma_lan_kiem_tra"] == check_id
 
@@ -243,15 +251,15 @@ def test_full_check_and_history_sqlite_round_trip(monkeypatch):
             }
             for item in catalog
         }
-        reconstructed = get_check_detail(check_id, metadata_by_key=metadata_by_key)
+        reconstructed = get_check_detail(check_id, metadata_by_key=metadata_by_key, user_id=user_id)
         assert reconstructed is not None
         assert reconstructed["summary"]["diem_tong_the"] == result["summary"]["diem_tong_the"]
         assert len(reconstructed["input_segments"]) == 2
         assert reconstructed["input_segments"][0]["matches"][0]["pair_id"] == "P001"
         assert reconstructed["top_references"][0]["thu_hang"] == 1
 
-        assert delete_check_record(check_id) is True
-        assert list_check_history() == []
+        assert delete_check_record(check_id, user_id=user_id) is True
+        assert list_check_history(user_id=user_id) == []
     finally:
         if db_path.exists():
             db_path.unlink()

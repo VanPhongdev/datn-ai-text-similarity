@@ -71,6 +71,18 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
+### Tài khoản người dùng
+
+Người dùng có thể đăng ký trực tiếp ở màn hình **Đăng ký**. Tài khoản mới có vai trò `user`; mật khẩu được băm trước khi lưu. Sau khi đăng nhập, mỗi tài khoản chỉ xem được lịch sử kiểm tra của mình.
+
+Để tạo tài khoản admin đầu tiên (tài khoản này cũng có quyền quản lý kho), chạy lệnh sau trong thư mục dự án:
+
+```bash
+python scripts/bootstrap_admin.py
+```
+
+Script sẽ hỏi tên đăng nhập, email, tên hiển thị và mật khẩu (mật khẩu không hiện trên màn hình). Script chỉ tạo tài khoản nếu database chưa có admin; nếu đã có, nó thông báo và không tạo tài khoản đặc quyền thứ hai.
+
 Lần đầu chạy, Sentence-BERT cần kết nối Internet để tải model đúng revision từ Hugging Face nếu snapshot chưa có trong cache. Sau khi tải thành công, các lần chạy tiếp theo dùng snapshot đã lưu trong Hugging Face cache; có thể dùng cache đó khi offline. Vị trí cache do Hugging Face mặc định hoặc biến `HF_HOME` / `HF_HUB_CACHE` quyết định.
 
 Nếu snapshot chưa có trong cache và không thể kết nối tới Hugging Face, ứng dụng báo model, revision và nguyên nhân khởi tạo rồi dừng trước khi mở giao diện kiểm tra. Hệ thống không bỏ qua Sentence-BERT, không tạo kết quả hybrid thiếu thành phần và không lưu lượt kiểm tra thành công trong trường hợp này. Hãy kết nối Internet để tải snapshot hoặc kiểm tra `HF_HOME` / `HF_HUB_CACHE` và khởi động lại ứng dụng.

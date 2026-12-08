@@ -55,18 +55,25 @@ def sync_reference_corpus(reference_records: list[dict]) -> dict:
                 document_id = cursor.lastrowid
                 documents_created += 1
 
-            latest = connection.execute(
+            latest_csv = connection.execute(
                 """SELECT ma_phien_ban_tai_lieu, so_phien_ban, hash_noi_dung
                    FROM phien_ban_tai_lieu
-                   WHERE ma_tai_lieu = ?
+                   WHERE ma_tai_lieu = ? AND loai_nguon = 'csv'
                    ORDER BY so_phien_ban DESC LIMIT 1""",
                 (document_id,),
             ).fetchone()
+            latest_version_number = connection.execute(
+                "SELECT COALESCE(MAX(so_phien_ban), 0) FROM phien_ban_tai_lieu WHERE ma_tai_lieu = ?",
+                (document_id,),
+            ).fetchone()[0]
 
-            if latest and latest[2] == content_hash:
-                version_id = latest[0]
+            if latest_csv and latest_csv[2] == content_hash:
+                # Compare CSV imports against the last CSV version, not a
+                # newer manually-created version. This prevents unchanged CSV
+                # data from generating a duplicate version on every startup.
+                version_id = latest_csv[0]
             else:
-                next_version = 1 if latest is None else latest[1] + 1
+                next_version = int(latest_version_number) + 1
                 cursor = connection.execute(
                     """INSERT INTO phien_ban_tai_lieu (
                            ma_tai_lieu, so_phien_ban, loai_nguon,

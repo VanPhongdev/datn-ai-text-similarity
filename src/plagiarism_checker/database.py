@@ -14,11 +14,27 @@ DATABASE_PATH = Path(
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 
 
+def _migrate_nguoi_dung_roles(connection: sqlite3.Connection) -> None:
+    """Map legacy warehouse-manager accounts to admin without rebuilding the table."""
+    row = connection.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'nguoi_dung'"
+    ).fetchone()
+    if not row or not row[0] or "warehouse_manager" not in row[0]:
+        return
+
+    connection.execute(
+        """UPDATE nguoi_dung SET vai_tro = 'admin'
+           WHERE vai_tro = 'warehouse_manager'"""
+    )
+    connection.commit()
+
+
 def initialize_schema() -> None:
     """Create the application tables if they have not been initialized."""
     connection = get_connection()
     try:
         connection.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+        _migrate_nguoi_dung_roles(connection)
     finally:
         connection.close()
 

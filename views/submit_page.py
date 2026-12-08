@@ -17,6 +17,7 @@ from views.ui_shared import (
     render_page_header,
     render_sidebar_summary,
 )
+from views.auth_ui import require_standard_user_account
 
 
 SAMPLE_MIXED_TEXT = (
@@ -35,8 +36,9 @@ def _clear_input_text() -> None:
 
 
 def render_submit_page() -> None:
+    user = require_standard_user_account()
     resources = get_system_resources()
-    render_sidebar_summary(resources)
+    render_sidebar_summary(resources, active_key="submit")
 
     render_page_header(
         "Kiểm tra văn bản mới",
@@ -195,6 +197,7 @@ def render_submit_page() -> None:
                     flag_threshold=flag_threshold,
                     top_k=top_k,
                     persist=True,
+                    user_id=user["ma_nguoi_dung"],
                 )
             except CheckResultPersistenceError as error:
                 st.error(f"{error} Vui lòng thử lại; kết quả chưa được lưu.")

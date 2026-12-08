@@ -3,9 +3,9 @@
 import pandas as pd
 import streamlit as st
 
-from plagiarism_checker.history_repository import (
-    get_check_detail,
-    get_latest_check_id,
+from plagiarism_checker.history_service import (
+    get_personal_check_detail,
+    get_latest_personal_check_id,
 )
 from views.ui_shared import (
     STATUS_LABELS,
@@ -18,6 +18,7 @@ from views.ui_shared import (
     render_page_header,
     render_sidebar_summary,
 )
+from views.auth_ui import require_standard_user_account
 
 
 def _severity_label(severity: str, flagged: int) -> str:
@@ -28,7 +29,7 @@ def _severity_label(severity: str, flagged: int) -> str:
     return "Nghi ngờ trung bình"
 
 
-def _load_active_result(metadata_by_key: dict) -> dict | None:
+def _load_active_result(metadata_by_key: dict, user_id: int) -> dict | None:
     selected_id = st.session_state.get("selected_check_id")
     cached_result = st.session_state.get("active_check_result")
 
@@ -40,20 +41,23 @@ def _load_active_result(metadata_by_key: dict) -> dict | None:
         return cached_result
 
     if selected_id is None:
-        selected_id = get_latest_check_id()
+        selected_id = get_latest_personal_check_id(user_id=user_id)
         if selected_id is None:
             return None
         st.session_state["selected_check_id"] = selected_id
 
-    detail = get_check_detail(selected_id, metadata_by_key=metadata_by_key)
+    detail = get_personal_check_detail(
+        selected_id, user_id=user_id, metadata_by_key=metadata_by_key
+    )
     if detail is not None:
         st.session_state["active_check_result"] = detail
     return detail
 
 
 def render_results_page() -> None:
+    user = require_standard_user_account()
     resources = get_system_resources()
-    render_sidebar_summary(resources)
+    render_sidebar_summary(resources, active_key="results")
 
     render_page_header(
         "Kết quả kiểm tra trùng lặp",
@@ -63,7 +67,7 @@ def render_results_page() -> None:
     )
 
     try:
-        result = _load_active_result(resources.get("metadata_by_key", {}))
+        result = _load_active_result(resources.get("metadata_by_key", {}), user["ma_nguoi_dung"])
     except Exception as error:
         st.error(f"Không thể đọc chi tiết lịch sử kiểm tra: {error}")
         return

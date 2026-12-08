@@ -2,9 +2,11 @@ from pathlib import Path
 from uuid import uuid4
 
 import numpy as np
+import pytest
 from streamlit.testing.v1 import AppTest
 
 from plagiarism_checker import database
+from plagiarism_checker.user_service import hash_password, register
 from plagiarism_checker.check_service import build_reference_catalog
 from plagiarism_checker.lexical_matching import TfidfLexicalMatcher
 from plagiarism_checker.semantic_indexing import (
@@ -91,9 +93,15 @@ def test_multipage_submit_results_and_history_flow(monkeypatch):
 
     try:
         resources = _build_test_resources()
+        database.initialize_schema()
+        user_id = register(
+            "ui_test_user", "ui_test@example.com", "UI Test",
+            "secure-test-pass", "secure-test-pass", acting_user_id=None,
+        )
 
         at = AppTest.from_file(str(root / "app.py"), default_timeout=20)
         at.session_state["_test_resources"] = resources
+        at.session_state["authenticated_user_id"] = user_id
         at.run()
 
         assert not at.exception
@@ -174,6 +182,103 @@ def test_multipage_submit_results_and_history_flow(monkeypatch):
         at.switch_page("views/methodology_page.py").run()
         assert not at.exception
         assert any("Quy trình xử lý 4 bước" in s.value for s in at.subheader)
+    finally:
+        if db_path.exists():
+            db_path.unlink()
+
+
+def test_login_and_registration_pages_render_without_authentication():
+    root = Path(__file__).resolve().parents[1]
+    at = AppTest.from_file(str(root / "app.py"), default_timeout=20)
+    at.run()
+    assert not at.exception
+    assert any("Đăng nhập hệ thống" in item.value for item in at.markdown)
+
+    at.switch_page("views/register_page.py").run()
+    assert not at.exception
+    assert any("Đăng ký tài khoản" in item.value for item in at.markdown)
+
+
+def test_profile_and_admin_dashboard_role_access(monkeypatch):
+    root = Path(__file__).resolve().parents[1]
+    db_path = root / "storage" / f".test-app-admin-{uuid4().hex}.db"
+    monkeypatch.setattr(database, "DATABASE_PATH", db_path)
+
+    try:
+        from plagiarism_checker import user_repository
+
+        resources = _build_test_resources()
+        user_id = register("normal_u", "normal@example.com", "Normal User", "a-strong-password", "a-strong-password", acting_user_id=None)
+        admin_id = register("admin_u", "admin@example.com", "Admin User", "a-strong-password", "a-strong-password", acting_user_id=None)
+        user_repository.bootstrap_first_admin("admin_u")
+
+        # User thường xem Profile được nhưng không có quyền vào Dashboard Admin
+        at = AppTest.from_file(str(root / "app.py"), default_timeout=20)
+        at.session_state["_test_resources"] = resources
+        at.session_state["authenticated_user_id"] = user_id
+        at.run()
+        assert not at.exception
+
+        at.switch_page("views/profile_page.py").run()
+        assert not at.exception
+        assert any("Hồ sơ tài khoản" in m.value for m in at.markdown)
+
+        # The admin route is omitted from a normal user's registered navigation.
+        with pytest.raises(ValueError):
+            at.switch_page("views/admin_dashboard_page.py").run()
+
+        # Admin truy cập được Dashboard Admin
+        at_admin = AppTest.from_file(str(root / "app.py"), default_timeout=20)
+        at_admin.session_state["_test_resources"] = resources
+        at_admin.session_state["authenticated_user_id"] = admin_id
+        at_admin.run()
+        assert not at_admin.exception
+        assert any("Dashboard Quản trị viên" in m.value for m in at_admin.markdown)
+
+        # Admin truy cập trực tiếp trang end-user bị chặn với thông báo rõ ràng
+        at_admin_guard = AppTest.from_file(str(root / "views/home_page.py"), default_timeout=20)
+        at_admin_guard.session_state["_test_resources"] = resources
+        at_admin_guard.session_state["authenticated_user_id"] = admin_id
+        at_admin_guard.run()
+        assert not at_admin_guard.exception
+        assert at_admin_guard.error
+
+        # Personal checking and registration pages are not in the admin routes.
+        for restricted_page in (
+            "views/register_page.py",
+            "views/home_page.py",
+            "views/submit_page.py",
+            "views/results_page.py",
+            "views/history_page.py",
+            "views/report_page.py",
+        ):
+            with pytest.raises(ValueError):
+                at_admin.switch_page(restricted_page).run()
+
+        at_admin.switch_page("views/admin_dashboard_page.py").run()
+        assert not at_admin.exception
+        assert any("Dashboard Quản trị viên" in m.value for m in at_admin.markdown)
+        assert "Tổng tài khoản" in [m.label for m in at_admin.metric]
+
+        # User thường bị chặn khỏi Quản lý kho (cả qua navigation lẫn guard trực tiếp)
+        with pytest.raises(ValueError):
+            at.switch_page("views/warehouse_page.py").run()
+
+        # A normal user is blocked; admin can use both areas.
+        with pytest.raises(ValueError):
+            at.switch_page("views/warehouse_page.py").run()
+
+        at_user_guard = AppTest.from_file(str(root / "views/warehouse_page.py"), default_timeout=20)
+        at_user_guard.session_state["_test_resources"] = resources
+        at_user_guard.session_state["authenticated_user_id"] = user_id
+        at_user_guard.run()
+        assert not at_user_guard.exception
+        assert at_user_guard.error
+
+        at_admin.switch_page("views/warehouse_page.py").run()
+        assert not at_admin.exception
+        assert len(at_admin.metric) >= 4
+
     finally:
         if db_path.exists():
             db_path.unlink()

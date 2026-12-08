@@ -5,6 +5,7 @@ import time
 from datetime import datetime
 
 from .history_repository import save_check_result
+from .access_service import require_standard_user
 from .hybrid_matching import combine_similarity_results
 from .preprocessing import preprocess_text, split_sentences_with_spans
 from .semantic_matching import MODEL_NAME, MODEL_REVISION
@@ -52,6 +53,7 @@ def build_reference_catalog(
     """
     by_key = {row["reference_key"]: row for row in stored_catalog}
     catalog = []
+    used_segment_ids: set[int] = set()
 
     for index, row in enumerate(dataset):
         raw_pair_id = row.get("pair_id")
@@ -61,6 +63,7 @@ def build_reference_catalog(
         if stored is None:
             continue
 
+        used_segment_ids.add(int(stored["ma_doan"]))
         catalog.append({
             "reference_index": len(catalog),
             "pair_id": pair_id,
@@ -68,6 +71,32 @@ def build_reference_catalog(
             "reference_key": reference_key,
             "reference_text": row["reference_text"],
             "ma_doan": stored["ma_doan"],
+            "ma_phien_ban_tai_lieu": stored["ma_phien_ban_tai_lieu"],
+            "ma_tai_lieu": stored["ma_tai_lieu"],
+            "hash_noi_dung": stored["hash_noi_dung"],
+            "embedding": stored["embedding"],
+        })
+
+    # Include manager-added references too. CSV-backed records retain their
+    # dataset metadata above; other active/latest embedded segments are mapped
+    # by document title and shown as uncategorized reference material.
+    for stored in stored_catalog:
+        segment_id = int(stored["ma_doan"])
+        if segment_id in used_segment_ids:
+            continue
+        reference_key = str(stored["reference_key"])
+        display_title = (
+            reference_key[len("manual:") :]
+            if reference_key.startswith("manual:")
+            else reference_key
+        )
+        catalog.append({
+            "reference_index": len(catalog),
+            "pair_id": display_title,
+            "category": "manual",
+            "reference_key": reference_key,
+            "reference_text": stored.get("noi_dung_goc") or stored.get("noi_dung_chuan_hoa", ""),
+            "ma_doan": segment_id,
             "ma_phien_ban_tai_lieu": stored["ma_phien_ban_tai_lieu"],
             "ma_tai_lieu": stored["ma_tai_lieu"],
             "hash_noi_dung": stored["hash_noi_dung"],
@@ -88,6 +117,7 @@ def run_plagiarism_check(
     flag_threshold: float = DEFAULT_FLAG_THRESHOLD,
     top_k: int = DEFAULT_TOP_K,
     persist: bool = True,
+    user_id: int | None = None,
 ) -> dict:
     """
     Thực hiện kiểm tra trùng lặp theo từng câu của văn bản đầu vào,
@@ -95,6 +125,10 @@ def run_plagiarism_check(
     """
     if not isinstance(input_text, str):
         raise TypeError("input_text phải là chuỗi")
+    if user_id is not None:
+        user_id = require_standard_user(user_id)
+    elif persist:
+        raise PermissionError("Cần tài khoản người dùng để lưu kết quả kiểm tra.")
     if source_type not in ("paste", "upload"):
         raise ValueError("source_type phải là 'paste' hoặc 'upload'")
     if not 0.0 <= lexical_weight <= 1.0:
@@ -318,7 +352,7 @@ def run_plagiarism_check(
 
     if persist:
         try:
-            check_id = save_check_result(result)
+            check_id = save_check_result(result, user_id=user_id)
         except Exception as error:
             raise CheckResultPersistenceError(
                 "Phân tích đã hoàn tất nhưng không thể lưu kết quả vào lịch sử."

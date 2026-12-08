@@ -68,6 +68,14 @@ NAV_ITEMS = [
     ("history", "Lịch sử", "🕘"),
     ("report", "Báo cáo", "📑"),
     ("methodology", "Phương pháp & đánh giá", "🔬"),
+    ("profile", "Tài khoản", "👤"),
+]
+
+ADMIN_NAV_ITEMS = [
+    ("admin", "Dashboard Admin", "🛡️"),
+    ("warehouse", "Quản lý kho tài liệu", "🗄️"),
+    ("methodology", "Phương pháp & đánh giá", "🔬"),
+    ("profile", "Hồ sơ quản trị", "👤"),
 ]
 
 
@@ -546,6 +554,38 @@ def inject_custom_styles() -> None:
             color: #1E3A8A;
         }
 
+        /* Thanh điều hướng phía trên (Top Navigation Bar) */
+        .top-nav-brand {
+            font-family: "Source Serif 4 Variable", "Source Serif 4", Georgia, "Times New Roman", serif;
+            font-size: 0.98rem;
+            font-weight: 700;
+            color: #0F172A;
+            line-height: 1.25;
+        }
+        .top-nav-role {
+            display: inline-block;
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #1E3A8A;
+            background-color: #EFF6FF;
+            border: 1px solid #BFDBFE;
+            padding: 0.1rem 0.45rem;
+            border-radius: 999px;
+            margin-left: 0.35rem;
+        }
+        .top-nav-role.admin {
+            color: #B91C1C;
+            background-color: #FEF2F2;
+            border-color: #FECACA;
+        }
+        .top-nav-role.warehouse {
+            color: #0F766E;
+            background-color: #F0FDFA;
+            border-color: #99F6E4;
+        }
+
         /* Expander & DataFrame viền mỏng */
         div[data-testid="stExpander"] {
             background-color: #FFFFFF;
@@ -597,12 +637,14 @@ def initialize_system_resources() -> dict:
     stored_catalog = get_reference_catalog()
     reference_catalog = build_reference_catalog(dataset, stored_catalog)
 
-    if len(reference_catalog) != len(
-        [row for row in dataset if row.get("reference_text", "").strip()]
-    ):
-        raise RuntimeError(
-            "Embedding trong SQLite không khớp với tập văn bản tham chiếu."
-        )
+    if not reference_catalog:
+        return {
+            "lexical_matcher": None,
+            "semantic_matcher": None,
+            "dataset": dataset,
+            "reference_catalog": [],
+            "metadata_by_key": {},
+        }
 
     reference_texts = [item["reference_text"] for item in reference_catalog]
     lexical_matcher = TfidfLexicalMatcher().fit(reference_texts)
@@ -634,7 +676,17 @@ def get_system_resources() -> dict:
     test_resources = st.session_state.get("_test_resources")
     if test_resources is not None:
         return test_resources
-    return initialize_system_resources()
+    try:
+        return initialize_system_resources()
+    except Exception as error:
+        st.error(f"Không thể khởi tạo hệ thống: {error}")
+        st.info(
+            "Nếu model chưa có trong Hugging Face cache, hãy kết nối Internet để "
+            "tải model/revision đã cấu hình. Sau khi tải thành công, ứng dụng có "
+            "thể dùng snapshot trong cache ở lần chạy tiếp theo. Kiểm tra thêm "
+            "HF_HOME/HF_HUB_CACHE và thư viện sentence-transformers nếu lỗi còn tiếp diễn."
+        )
+        st.stop()
 
 
 def navigate_to(page_key: str) -> None:
@@ -644,8 +696,85 @@ def navigate_to(page_key: str) -> None:
         st.switch_page(target)
 
 
-def render_sidebar_summary(resources: dict) -> None:
+def render_top_navbar(active_key: str | None = None) -> None:
+    """Thanh điều hướng phía trên hiển thị theo trạng thái đăng nhập và vai trò."""
     init_session_state()
+    from views.auth_ui import current_user, logout
+
+    account = current_user()
+    pages = st.session_state.get("_nav_pages", {})
+
+    with st.container(border=True):
+        if account is None:
+            brand_col, _, login_col, reg_col = st.columns([2.6, 2.0, 1.1, 1.1])
+            with brand_col:
+                st.markdown(
+                    "<div class='top-nav-brand'>ĐATN · Hệ thống kiểm tra trùng lặp văn bản</div>"
+                    "<div style='font-size:0.78rem; color:#475569;'>Modern Academic Editorial</div>",
+                    unsafe_allow_html=True,
+                )
+            with login_col:
+                if "login" in pages and st.button(
+                    "Đăng nhập",
+                    key="topnav_login",
+                    type="primary" if active_key == "login" else "secondary",
+                    width="stretch",
+                ):
+                    navigate_to("login")
+            with reg_col:
+                if "register" in pages and st.button(
+                    "Đăng ký",
+                    key="topnav_register",
+                    type="primary" if active_key == "register" else "secondary",
+                    width="stretch",
+                ):
+                    navigate_to("register")
+            return
+
+        role = account.get("vai_tro")
+        if role == "admin":
+            nav_items = [item for item in ADMIN_NAV_ITEMS if item[0] in pages]
+        else:
+            nav_items = [item for item in NAV_ITEMS if item[0] in pages]
+
+        cols = st.columns([1.0 for _ in nav_items] + [1.65, 0.9])
+        short_labels = {
+            "methodology": "Phương pháp",
+            "warehouse": "Quản lý kho",
+            "admin": "Quản trị",
+            "profile": "Hồ sơ" if role == "admin" else "Profile",
+        }
+        for idx, (key, label, _) in enumerate(nav_items):
+            with cols[idx]:
+                if st.button(
+                    short_labels.get(key, label),
+                    key=f"topnav_{key}",
+                    type="primary" if active_key == key else "secondary",
+                    width="stretch",
+                ):
+                    navigate_to(key)
+
+        with cols[-2]:
+            role_labels = {
+                "admin": ("Admin", "admin"),
+                "user": ("User", ""),
+            }
+            role_label, role_cls = role_labels.get(role, ("User", ""))
+            st.markdown(
+                f"<div style='text-align:right; font-size:0.84rem; padding-top:0.35rem; color:#0F172A;'>"
+                f"<strong>{html.escape(account['ten_hien_thi'])}</strong>"
+                f"<span class='top-nav-role {role_cls}'>{role_label}</span>"
+                f"</div>",
+                unsafe_allow_html=True,
+            )
+        with cols[-1]:
+            if st.button("Đăng xuất", key="topnav_logout", width="stretch"):
+                logout()
+
+
+def render_sidebar_summary(resources: dict, active_key: str | None = None) -> None:
+    init_session_state()
+    render_top_navbar(active_key=active_key)
     with st.sidebar:
         st.markdown(
             """
@@ -658,12 +787,34 @@ def render_sidebar_summary(resources: dict) -> None:
             unsafe_allow_html=True,
         )
 
+        from views.auth_ui import current_user, logout
+        account = current_user()
         pages = st.session_state.get("_nav_pages", {})
+        if account:
+            role_names = {
+                "admin": "Quản trị viên",
+                "user": "Người dùng",
+            }
+            role_vn = role_names.get(account.get("vai_tro"), "Người dùng")
+            st.caption(f"Đang đăng nhập: **{html.escape(account['ten_hien_thi'])}** ({role_vn})")
+            if st.button("Đăng xuất", key="sidebar_logout", width="stretch"):
+                logout()
+
         if pages:
             st.markdown("<div class='sidebar-section-label'>Điều hướng</div>", unsafe_allow_html=True)
-            for key, label, icon in NAV_ITEMS:
-                if key in pages:
-                    st.page_link(pages[key], label=label, icon=icon)
+            if account is None:
+                if "login" in pages:
+                    st.page_link(pages["login"], label="Đăng nhập", icon="🔐")
+                if "register" in pages:
+                    st.page_link(pages["register"], label="Đăng ký", icon="✍️")
+            elif account.get("vai_tro") == "admin":
+                for key, label, icon in ADMIN_NAV_ITEMS:
+                    if key in pages:
+                        st.page_link(pages[key], label=label, icon=icon)
+            else:
+                for key, label, icon in NAV_ITEMS:
+                    if key in pages:
+                        st.page_link(pages[key], label=label, icon=icon)
 
         st.markdown("<div class='sidebar-section-label'>Thông số hệ thống</div>", unsafe_allow_html=True)
         catalog = resources.get("reference_catalog", [])

@@ -2,7 +2,7 @@
 
 import streamlit as st
 
-from plagiarism_checker.history_repository import list_check_history
+from plagiarism_checker.history_service import list_personal_check_history
 from plagiarism_checker.semantic_matching import MODEL_NAME
 from views.ui_shared import (
     classify_overall_level,
@@ -12,11 +12,13 @@ from views.ui_shared import (
     render_page_header,
     render_sidebar_summary,
 )
+from views.auth_ui import require_standard_user_account
 
 
 def render_home_page() -> None:
+    user = require_standard_user_account()
     resources = get_system_resources()
-    render_sidebar_summary(resources)
+    render_sidebar_summary(resources, active_key="home")
 
     render_page_header(
         "Hệ thống kiểm tra trùng lặp văn bản",
@@ -26,7 +28,7 @@ def render_home_page() -> None:
     )
 
     try:
-        recent_records = list_check_history(status="all")
+        recent_records = list_personal_check_history(user_id=user["ma_nguoi_dung"], status="all")
     except Exception:
         recent_records = []
 

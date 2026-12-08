@@ -11,6 +11,7 @@ from views.ui_shared import (
     render_page_header,
     render_sidebar_summary,
 )
+from views.auth_ui import require_login
 
 ROOT = Path(__file__).resolve().parents[1]
 EXP_DIR = ROOT / "data" / "experimental"
@@ -27,8 +28,9 @@ def _load_csv_if_exists(filename: str) -> pd.DataFrame | None:
 
 
 def render_methodology_page() -> None:
+    require_login()
     resources = get_system_resources()
-    render_sidebar_summary(resources)
+    render_sidebar_summary(resources, active_key="methodology")
 
     render_page_header(
         "Phương pháp & đánh giá thực nghiệm",

@@ -5,10 +5,10 @@ import html
 import pandas as pd
 import streamlit as st
 
-from plagiarism_checker.history_repository import (
-    get_check_detail,
-    get_latest_check_id,
-    list_check_history,
+from plagiarism_checker.history_service import (
+    get_personal_check_detail,
+    get_latest_personal_check_id,
+    list_personal_check_history,
 )
 from views.ui_shared import (
     STATUS_LABELS,
@@ -20,6 +20,7 @@ from views.ui_shared import (
     render_page_header,
     render_sidebar_summary,
 )
+from views.auth_ui import require_standard_user_account
 
 
 def _build_markdown_report(result: dict) -> str:
@@ -175,8 +176,9 @@ def _build_html_report(result: dict) -> str:
 
 
 def render_report_page() -> None:
+    user = require_standard_user_account()
     resources = get_system_resources()
-    render_sidebar_summary(resources)
+    render_sidebar_summary(resources, active_key="report")
 
     render_page_header(
         "Báo cáo đối chiếu văn bản",
@@ -186,7 +188,7 @@ def render_report_page() -> None:
     )
 
     try:
-        records = list_check_history(status="all")
+        records = list_personal_check_history(user_id=user["ma_nguoi_dung"], status="all")
     except Exception as error:
         st.error(f"Không thể tải danh sách lịch sử kiểm tra: {error}")
         return
@@ -200,7 +202,7 @@ def render_report_page() -> None:
     record_ids = [r["ma_lan_kiem_tra"] for r in records]
     selected_id = st.session_state.get("selected_check_id")
     if selected_id not in record_ids:
-        selected_id = get_latest_check_id()
+        selected_id = get_latest_personal_check_id(user_id=user["ma_nguoi_dung"])
         if selected_id not in record_ids:
             selected_id = record_ids[0]
         st.session_state["selected_check_id"] = selected_id
@@ -226,8 +228,10 @@ def render_report_page() -> None:
         st.session_state["selected_check_id"] = chosen_id
         st.session_state.pop("active_check_result", None)
 
-    detail = get_check_detail(
-        chosen_id, metadata_by_key=resources.get("metadata_by_key", {})
+    detail = get_personal_check_detail(
+        chosen_id,
+        user_id=user["ma_nguoi_dung"],
+        metadata_by_key=resources.get("metadata_by_key", {}),
     )
     if detail is None:
         st.warning("Không tìm thấy dữ liệu chi tiết cho lượt kiểm tra đã chọn.")

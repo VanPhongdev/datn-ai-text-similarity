@@ -3,9 +3,9 @@
 import pandas as pd
 import streamlit as st
 
-from plagiarism_checker.history_repository import (
-    delete_check_record,
-    list_check_history,
+from plagiarism_checker.history_service import (
+    delete_personal_check_record,
+    list_personal_check_history,
 )
 from views.ui_shared import (
     STATUS_LABELS,
@@ -16,11 +16,13 @@ from views.ui_shared import (
     render_page_header,
     render_sidebar_summary,
 )
+from views.auth_ui import require_standard_user_account
 
 
 def render_history_page() -> None:
+    user = require_standard_user_account()
     resources = get_system_resources()
-    render_sidebar_summary(resources)
+    render_sidebar_summary(resources, active_key="history")
 
     render_page_header(
         "Tra cứu lịch sử kiểm tra",
@@ -58,12 +60,13 @@ def render_history_page() -> None:
         "Tải tệp lên": "upload",
     }
 
-    records = list_check_history(
+    records = list_personal_check_history(
         search_query=search_query,
         source_type=source_map[source_option],
         status="all",
         min_score=score_range[0],
         max_score=score_range[1],
+        user_id=user["ma_nguoi_dung"],
     )
 
     if not records:
@@ -175,7 +178,7 @@ def render_history_page() -> None:
                     key=f"delete_check_{check_id}",
                     width="stretch",
                 ):
-                    delete_check_record(check_id)
+                    delete_personal_check_record(check_id, user_id=user["ma_nguoi_dung"])
                     if st.session_state.get("selected_check_id") == check_id:
                         st.session_state.pop("selected_check_id", None)
                         st.session_state.pop("active_check_result", None)

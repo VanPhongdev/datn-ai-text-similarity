@@ -47,7 +47,7 @@ def _classify_severity(score: float, flag_threshold: float) -> str:
     return "high" if score >= high_cutoff else "medium"
 
 
-def save_check_result(result: dict) -> int:
+def save_check_result(result: dict, user_id: int | None = None) -> int:
     """Lưu kết quả một lần kiểm tra cùng cấu hình, đoạn đầu vào và đối chiếu."""
     initialize_schema()
 
@@ -57,7 +57,7 @@ def save_check_result(result: dict) -> int:
     top_references = result["top_references"]
 
     with managed_connection() as connection:
-        user_id = _ensure_default_user(connection)
+        owner_id = int(user_id) if user_id is not None else _ensure_default_user(connection)
         completed_at = summary.get("ngay_hoan_thanh") or datetime.now().strftime(
             "%Y-%m-%d %H:%M:%S"
         )
@@ -83,7 +83,7 @@ def save_check_result(result: dict) -> int:
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                user_id,
+                owner_id,
                 completed_at,
                 summary["thoi_gian_xu_ly_ms"],
                 summary["trang_thai"],
@@ -287,12 +287,16 @@ def list_check_history(
     min_score: float = 0.0,
     max_score: float = 100.0,
     limit: int = 200,
+    user_id: int | None = None,
 ) -> list[dict]:
     """Truy vấn danh sách các lần kiểm tra đã lưu kèm bộ lọc."""
     initialize_schema()
 
     clauses = ["1 = 1"]
     params: list = []
+    if user_id is not None:
+        clauses.append("lkt.ma_nguoi_dung = ?")
+        params.append(int(user_id))
 
     cleaned_query = search_query.strip()
     if cleaned_query:
@@ -393,19 +397,26 @@ def list_check_history(
     return records
 
 
-def get_latest_check_id() -> int | None:
+def get_latest_check_id(user_id: int | None = None) -> int | None:
     """Lấy mã lần kiểm tra gần nhất trong cơ sở dữ liệu."""
     initialize_schema()
     with managed_connection() as connection:
-        row = connection.execute(
-            "SELECT ma_lan_kiem_tra FROM lan_kiem_tra ORDER BY ma_lan_kiem_tra DESC LIMIT 1"
-        ).fetchone()
+        if user_id is None:
+            row = connection.execute(
+                "SELECT ma_lan_kiem_tra FROM lan_kiem_tra ORDER BY ma_lan_kiem_tra DESC LIMIT 1"
+            ).fetchone()
+        else:
+            row = connection.execute(
+                "SELECT ma_lan_kiem_tra FROM lan_kiem_tra WHERE ma_nguoi_dung = ? ORDER BY ma_lan_kiem_tra DESC LIMIT 1",
+                (int(user_id),),
+            ).fetchone()
     return int(row[0]) if row else None
 
 
 def get_check_detail(
     ma_lan_kiem_tra: int,
     metadata_by_key: dict[str, dict] | None = None,
+    user_id: int | None = None,
 ) -> dict | None:
     """Khôi phục toàn bộ cấu trúc kết quả của một lần kiểm tra từ SQLite."""
     initialize_schema()
@@ -433,8 +444,9 @@ def get_check_detail(
                 so_phien_ban_kho
             FROM lan_kiem_tra
             WHERE ma_lan_kiem_tra = ?
+                AND (? IS NULL OR ma_nguoi_dung = ?)
             """,
-            (ma_lan_kiem_tra,),
+            (ma_lan_kiem_tra, user_id, user_id),
         ).fetchone()
         if not header:
             return None
@@ -681,12 +693,18 @@ def get_check_detail(
     }
 
 
-def delete_check_record(ma_lan_kiem_tra: int) -> bool:
+def delete_check_record(ma_lan_kiem_tra: int, user_id: int | None = None) -> bool:
     """Xóa một lần kiểm tra khỏi lịch sử (tự động cascade các bảng con)."""
     initialize_schema()
     with managed_connection() as connection:
-        cursor = connection.execute(
-            "DELETE FROM lan_kiem_tra WHERE ma_lan_kiem_tra = ?",
-            (ma_lan_kiem_tra,),
-        )
+        if user_id is None:
+            cursor = connection.execute(
+                "DELETE FROM lan_kiem_tra WHERE ma_lan_kiem_tra = ?",
+                (ma_lan_kiem_tra,),
+            )
+        else:
+            cursor = connection.execute(
+                "DELETE FROM lan_kiem_tra WHERE ma_lan_kiem_tra = ? AND ma_nguoi_dung = ?",
+                (ma_lan_kiem_tra, int(user_id)),
+            )
         return cursor.rowcount > 0
