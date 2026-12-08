@@ -80,15 +80,10 @@ def render_history_page() -> None:
 
     stat1, stat2, stat3 = st.columns(3)
     stat1.metric("Số lần kiểm tra", f"{len(records)}")
-    stat2.metric("Tỷ lệ trùng lặp tổng thể trung bình", f"{avg_overlap:.2f}%")
-    st.caption("Trung bình cộng các tỷ lệ trùng lặp tổng thể của những lần kiểm tra đang hiển thị.")
-    st.caption(
-        "Tỷ lệ tổng thể trong mỗi lượt là tỷ lệ đơn vị/token thuộc câu vượt ngưỡng trên toàn văn bản; "
-        "ngưỡng đánh dấu câu do người dùng chọn, còn các mốc phân loại tổng thể là quy tắc riêng."
-    )
+    stat2.metric("Tỷ lệ trùng lặp TB", f"{avg_overlap:.2f}%")
     stat3.metric("Lần kiểm tra gần nhất", str(latest_time))
 
-    st.divider()
+    st.write("")
 
     export_df = pd.DataFrame([
         {
@@ -111,9 +106,9 @@ def render_history_page() -> None:
         for r in records
     ])
 
-    table_header_col, export_col = st.columns([3.0, 1.0])
+    table_header_col, export_col = st.columns([3.2, 1.0])
     with table_header_col:
-        st.subheader("Danh sách các lần kiểm tra đã thực hiện")
+        st.subheader("Danh sách các lần kiểm tra")
     with export_col:
         st.download_button(
             "Tải CSV lịch sử",
@@ -123,9 +118,6 @@ def render_history_page() -> None:
             width="stretch",
         )
 
-    st.dataframe(export_df, width="stretch", hide_index=True)
-
-    st.subheader("Mở chi tiết hoặc quản lý từng lần kiểm tra")
     for record in records:
         check_id = record["ma_lan_kiem_tra"]
         snippet = " ".join(record["van_ban_goc_dau_vao"].split())

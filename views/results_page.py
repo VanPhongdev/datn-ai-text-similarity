@@ -103,33 +103,27 @@ def render_results_page() -> None:
         if st.button("Tra cứu lịch sử", width="stretch"):
             navigate_to("history")
 
-    st.divider()
+    st.write("")
 
     # 1. Tỷ lệ trùng lặp tổng thể
-    st.subheader("1. Tỷ lệ trùng lặp tổng thể")
     overall_pct = float(summary["diem_tong_the"])
     level_class, level_label, level_color = classify_overall_level(overall_pct)
 
     st.markdown(
         f"""
         <div class="overall-banner {level_class}">
-            <div style="font-size:0.86rem; color:#475569; font-weight:600;">Đánh giá tổng thể</div>
-            <div style="font-size:1.55rem; font-weight:700; color:{level_color};">
+            <div style="font-size:0.84rem; color:#475569; font-weight:600;">Đánh giá tổng thể</div>
+            <div style="font-size:1.5rem; font-weight:700; color:{level_color};">
                 {overall_pct:.2f}% — {level_label}
             </div>
-            <div style="font-size:0.9rem; color:#475569; margin-top:0.25rem;">
-                Tỷ lệ đơn vị/token nằm trong các câu vượt ngưỡng ({summary['tong_do_dai_danh_dau']} / {summary['tong_do_dai_dau_vao']} đơn vị).
-                Đơn vị được đếm theo bộ tách từ tiếng Việt và có thể bao gồm dấu câu. Ngưỡng câu: {config['nguong_danh_dau']:.0%}; phân loại tổng thể dùng các mốc cố định 20% và 50%.
+            <div style="font-size:0.88rem; color:#475569; margin-top:0.2rem;">
+                {summary['tong_do_dai_danh_dau']} / {summary['tong_do_dai_dau_vao']} đơn vị nằm trong câu vượt ngưỡng ({config['nguong_danh_dau']:.0%}).
             </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
     st.progress(min(max(overall_pct / 100.0, 0.0), 1.0))
-    st.caption(
-        "Mức thấp/trung bình/cao được phân loại theo các mốc cố định 20% và 50%; "
-        "ngưỡng người dùng chọn chỉ quyết định câu nào được đánh dấu."
-    )
 
     kpi1, kpi2, kpi3, kpi4 = st.columns(4)
     kpi1.metric("Tỷ lệ trùng lặp tổng thể", f"{overall_pct:.2f}%")

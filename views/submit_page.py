@@ -129,10 +129,10 @@ def render_submit_page() -> None:
         )
         word_count = len(normalized_preview.split()) if normalized_preview else 0
 
-        stat1, stat2, stat3 = st.columns(3)
-        stat1.metric("Số ký tự", f"{len(normalized_preview):,}")
-        stat2.metric("Số từ ước lượng", f"{word_count:,}")
-        stat3.metric("Số câu dự kiến", f"{sentence_count}")
+        st.caption(
+            f"Ước lượng đầu vào: **{len(normalized_preview):,}** ký tự · "
+            f"**{word_count:,}** từ · **{sentence_count}** câu"
+        )
 
     with right_col:
         st.subheader("2. Tham số kiểm tra")

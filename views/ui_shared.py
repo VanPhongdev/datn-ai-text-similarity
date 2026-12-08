@@ -330,36 +330,33 @@ def inject_custom_styles() -> None:
             border-color: #E2E8F0;
         }
 
-        /* Tiêu đề trang kiểu Editorial */
+        /* Tiêu đề trang kiểu Editorial tối giản */
         .editorial-header {
-            background-color: #FFFFFF;
-            border: 1px solid #E2E8F0;
-            border-top: 3px solid #1E3A8A;
-            border-radius: 10px;
-            padding: 1.25rem 1.5rem;
+            padding: 0 0 1rem 0;
+            border-bottom: 1px solid #E2E8F0;
             margin-bottom: 1.5rem;
         }
         .editorial-eyebrow {
-            font-size: 0.74rem;
+            font-size: 0.72rem;
             font-weight: 700;
             letter-spacing: 0.08em;
             text-transform: uppercase;
             color: #1E3A8A;
-            margin-bottom: 0.35rem;
+            margin-bottom: 0.3rem;
         }
         .editorial-header h1 {
             font-family: "Source Serif 4 Variable", "Source Serif 4", Georgia, "Times New Roman", serif;
-            font-size: 1.75rem;
+            font-size: 1.85rem;
             font-weight: 700;
             color: #0F172A;
-            margin: 0 0 0.35rem 0;
-            line-height: 1.25;
+            margin: 0 0 0.3rem 0;
+            line-height: 1.22;
         }
         .editorial-header p {
             margin: 0;
             color: #475569;
-            font-size: 0.95rem;
-            line-height: 1.55;
+            font-size: 0.94rem;
+            line-height: 1.5;
         }
 
         /* Thẻ nội dung & KPI phẳng, viền mỏng */
@@ -697,91 +694,19 @@ def navigate_to(page_key: str) -> None:
 
 
 def render_top_navbar(active_key: str | None = None) -> None:
-    """Thanh điều hướng phía trên hiển thị theo trạng thái đăng nhập và vai trò."""
+    """Giữ tương thích nếu được gọi; điều hướng chính nằm gọn trong sidebar trái."""
     init_session_state()
-    from views.auth_ui import current_user, logout
-
-    account = current_user()
-    pages = st.session_state.get("_nav_pages", {})
-
-    with st.container(border=True):
-        if account is None:
-            brand_col, _, login_col, reg_col = st.columns([2.6, 2.0, 1.1, 1.1])
-            with brand_col:
-                st.markdown(
-                    "<div class='top-nav-brand'>ĐATN · Hệ thống kiểm tra trùng lặp văn bản</div>"
-                    "<div style='font-size:0.78rem; color:#475569;'>Modern Academic Editorial</div>",
-                    unsafe_allow_html=True,
-                )
-            with login_col:
-                if "login" in pages and st.button(
-                    "Đăng nhập",
-                    key="topnav_login",
-                    type="primary" if active_key == "login" else "secondary",
-                    width="stretch",
-                ):
-                    navigate_to("login")
-            with reg_col:
-                if "register" in pages and st.button(
-                    "Đăng ký",
-                    key="topnav_register",
-                    type="primary" if active_key == "register" else "secondary",
-                    width="stretch",
-                ):
-                    navigate_to("register")
-            return
-
-        role = account.get("vai_tro")
-        if role == "admin":
-            nav_items = [item for item in ADMIN_NAV_ITEMS if item[0] in pages]
-        else:
-            nav_items = [item for item in NAV_ITEMS if item[0] in pages]
-
-        cols = st.columns([1.0 for _ in nav_items] + [1.65, 0.9])
-        short_labels = {
-            "methodology": "Phương pháp",
-            "warehouse": "Quản lý kho",
-            "admin": "Quản trị",
-            "profile": "Hồ sơ" if role == "admin" else "Profile",
-        }
-        for idx, (key, label, _) in enumerate(nav_items):
-            with cols[idx]:
-                if st.button(
-                    short_labels.get(key, label),
-                    key=f"topnav_{key}",
-                    type="primary" if active_key == key else "secondary",
-                    width="stretch",
-                ):
-                    navigate_to(key)
-
-        with cols[-2]:
-            role_labels = {
-                "admin": ("Admin", "admin"),
-                "user": ("User", ""),
-            }
-            role_label, role_cls = role_labels.get(role, ("User", ""))
-            st.markdown(
-                f"<div style='text-align:right; font-size:0.84rem; padding-top:0.35rem; color:#0F172A;'>"
-                f"<strong>{html.escape(account['ten_hien_thi'])}</strong>"
-                f"<span class='top-nav-role {role_cls}'>{role_label}</span>"
-                f"</div>",
-                unsafe_allow_html=True,
-            )
-        with cols[-1]:
-            if st.button("Đăng xuất", key="topnav_logout", width="stretch"):
-                logout()
 
 
 def render_sidebar_summary(resources: dict, active_key: str | None = None) -> None:
     init_session_state()
-    render_top_navbar(active_key=active_key)
     with st.sidebar:
         st.markdown(
             """
             <div class="sidebar-brand">
                 <div class="sidebar-eyebrow">ĐATN · Academic Editorial</div>
                 <div class="sidebar-title">Kiểm tra trùng lặp văn bản</div>
-                <div class="sidebar-sub">TF-IDF · Sentence-BERT · Hybrid Cosine</div>
+                <div class="sidebar-sub">TF-IDF · Sentence-BERT</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -790,18 +715,8 @@ def render_sidebar_summary(resources: dict, active_key: str | None = None) -> No
         from views.auth_ui import current_user, logout
         account = current_user()
         pages = st.session_state.get("_nav_pages", {})
-        if account:
-            role_names = {
-                "admin": "Quản trị viên",
-                "user": "Người dùng",
-            }
-            role_vn = role_names.get(account.get("vai_tro"), "Người dùng")
-            st.caption(f"Đang đăng nhập: **{html.escape(account['ten_hien_thi'])}** ({role_vn})")
-            if st.button("Đăng xuất", key="sidebar_logout", width="stretch"):
-                logout()
 
         if pages:
-            st.markdown("<div class='sidebar-section-label'>Điều hướng</div>", unsafe_allow_html=True)
             if account is None:
                 if "login" in pages:
                     st.page_link(pages["login"], label="Đăng nhập", icon="🔐")
@@ -816,30 +731,22 @@ def render_sidebar_summary(resources: dict, active_key: str | None = None) -> No
                     if key in pages:
                         st.page_link(pages[key], label=label, icon=icon)
 
-        st.markdown("<div class='sidebar-section-label'>Thông số hệ thống</div>", unsafe_allow_html=True)
+        st.divider()
         catalog = resources.get("reference_catalog", [])
-        selected_id = st.session_state.get("selected_check_id")
-        active_line = (
-            f"<div><strong>Phiên đang xem:</strong> #{selected_id}</div>"
-            if selected_id is not None
-            else "<div><strong>Phiên đang xem:</strong> Chưa chọn</div>"
-        )
         st.markdown(
-            f"""
-            <div class="sidebar-meta-card">
-                <div><strong>Kho tham chiếu:</strong> {len(catalog)} văn bản</div>
-                <div><strong>Mô hình:</strong> <code>{html.escape(MODEL_NAME.split('/')[-1])}</code></div>
-                {active_line}
-            </div>
-            """,
+            f"<div class='sidebar-meta-card'>"
+            f"<div><strong>Kho tham chiếu:</strong> {len(catalog)} văn bản</div>"
+            f"<div><strong>Mô hình:</strong> <code>{html.escape(MODEL_NAME.split('/')[-1])}</code></div>"
+            f"</div>",
             unsafe_allow_html=True,
         )
 
-        st.divider()
-        st.caption(
-            "Chỉ số tương đồng hỗ trợ rà soát học thuật thử nghiệm, "
-            "không thay thế kết luận chuyên môn về đạo văn."
-        )
+        if account:
+            st.write("")
+            role_vn = "Quản trị viên" if account.get("vai_tro") == "admin" else "Người dùng"
+            st.caption(f"**{html.escape(account['ten_hien_thi'])}** · {role_vn}")
+            if st.button("Đăng xuất", key="sidebar_logout", width="stretch"):
+                logout()
 
 
 def build_highlighted_html(

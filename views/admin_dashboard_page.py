@@ -57,16 +57,6 @@ def render_admin_dashboard_page() -> None:
 
     st.write("")
 
-    sc1, sc2, _ = st.columns([1.2, 1.2, 2.6])
-    with sc1:
-        if st.button("Mở Quản lý kho tài liệu", type="primary", width="stretch"):
-            navigate_to("warehouse")
-    with sc2:
-        if st.button("Hồ sơ quản trị", width="stretch"):
-            navigate_to("profile")
-
-    st.write("")
-
     tab_overview, tab_users, tab_checks = st.tabs([
         "Tổng quan & Hoạt động",
         "Quản lý tài khoản & Phân quyền",

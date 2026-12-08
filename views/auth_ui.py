@@ -9,14 +9,40 @@ def inject_auth_layout():
     st.markdown(
         """
         <style>
-        section[data-testid="stMain"] .auth-shell-marker + div[data-testid="stVerticalBlockBorderWrapper"] {
-            max-width: 480px;
-            margin: 1.5rem auto 2.5rem auto;
+        section[data-testid="stSidebar"],
+        [data-testid="collapsedControl"],
+        [data-testid="stSidebarCollapsedControl"] {
+            display: none !important;
+        }
+        [data-testid="stMainBlockContainer"],
+        section[data-testid="stMain"] .block-container {
+            padding-top: 2rem !important;
+            padding-bottom: 2.5rem !important;
+        }
+        div[data-testid="stVerticalBlockBorderWrapper"] > div {
             background: #FFFFFF;
-            border: 1px solid #E2E8F0 !important;
-            border-top: 3px solid #1E3A8A !important;
+            border-color: #E2E8F0 !important;
             border-radius: 10px;
-            padding: 1.35rem 1.5rem;
+        }
+        .auth-title {
+            font-family: "Source Serif 4 Variable", "Source Serif 4", Georgia, "Times New Roman", serif !important;
+            font-size: 1.55rem !important;
+            font-weight: 700 !important;
+            color: #0F172A !important;
+            margin: 0 0 0.25rem 0 !important;
+            line-height: 1.25 !important;
+        }
+        .auth-subtitle {
+            font-size: 0.9rem;
+            color: #475569;
+            margin: 0 0 1rem 0;
+            line-height: 1.45;
+        }
+        .auth-switch-label {
+            font-size: 0.88rem;
+            color: #475569;
+            margin: 0;
+            line-height: 1.4;
         }
         </style>
         """,
@@ -77,6 +103,11 @@ def require_standard_user_account():
             st.switch_page(pages["admin"])
         st.stop()
     return user
+
+
+def require_warehouse_manager():
+    """Compatibility guard: warehouse management is an admin capability."""
+    return require_admin()
 
 
 def logout():
