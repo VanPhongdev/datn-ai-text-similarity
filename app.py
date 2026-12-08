@@ -9,10 +9,10 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from views.ui_shared import (
-    get_system_resources,
     init_session_state,
     inject_custom_styles,
 )
+from views.auth_ui import current_user
 
 
 st.set_page_config(
@@ -25,27 +25,15 @@ st.set_page_config(
 inject_custom_styles()
 init_session_state()
 
-try:
-    with st.spinner("Đang khởi tạo Sentence-BERT và kho văn bản tham chiếu..."):
-        get_system_resources()
-except Exception as error:
-    st.error(f"Không thể khởi tạo hệ thống: {error}")
-    st.info(
-        "Ứng dụng đã dừng khởi động nên chưa thể chạy kiểm tra hoặc lưu kết quả. "
-        "Nếu model chưa có trong Hugging Face cache, hãy kết nối Internet để "
-        "tải model/revision đã cấu hình. Sau khi tải thành công, ứng dụng có "
-        "thể dùng snapshot trong cache ở lần chạy tiếp theo. Kiểm tra thêm "
-        "HF_HOME/HF_HUB_CACHE và thư viện sentence-transformers nếu lỗi còn tiếp diễn."
-    )
-    st.stop()
-
+active_account = current_user()
+active_role = active_account.get("vai_tro") if active_account else None
 
 home_page = st.Page(
     "views/home_page.py",
     title="Trang chủ",
     icon="🏠",
     url_path="trang-chu",
-    default=True,
+    default=(active_role == "user"),
 )
 submit_page = st.Page(
     "views/submit_page.py",
@@ -77,6 +65,23 @@ methodology_page = st.Page(
     icon="🔬",
     url_path="phuong-phap-danh-gia",
 )
+login_page = st.Page(
+    "views/login_page.py",
+    title="Đăng nhập",
+    icon="🔐",
+    url_path="dang-nhap",
+    default=(active_role is None),
+)
+register_page = st.Page("views/register_page.py", title="Đăng ký", icon="📝", url_path="dang-ky")
+profile_page = st.Page("views/profile_page.py", title="Profile", icon="👤", url_path="tai-khoan")
+warehouse_page = st.Page("views/warehouse_page.py", title="Quản lý kho tài liệu", icon="🗄️", url_path="quan-ly-kho")
+admin_page = st.Page(
+    "views/admin_dashboard_page.py",
+    title="Dashboard Admin",
+    icon="🛡️",
+    url_path="quan-tri",
+    default=(active_role == "admin"),
+)
 
 st.session_state["_nav_pages"] = {
     "home": home_page,
@@ -85,14 +90,22 @@ st.session_state["_nav_pages"] = {
     "history": history_page,
     "report": report_page,
     "methodology": methodology_page,
+    "login": login_page,
+    "register": register_page,
+    "profile": profile_page,
+    "warehouse": warehouse_page,
+    "admin": admin_page,
 }
 
-navigation = st.navigation([
-    home_page,
-    submit_page,
-    results_page,
-    history_page,
-    report_page,
-    methodology_page,
-])
+if active_account is None:
+    navigation = st.navigation([login_page, register_page])
+elif active_role == "admin":
+    navigation = st.navigation([
+        admin_page, warehouse_page, methodology_page, profile_page,
+    ])
+else:
+    navigation = st.navigation([
+        home_page, submit_page, results_page, history_page, report_page,
+        methodology_page, profile_page,
+    ])
 navigation.run()
