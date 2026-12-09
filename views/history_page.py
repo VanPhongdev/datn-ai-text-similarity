@@ -1,6 +1,8 @@
 """Trang 3: Tra cứu và quản lý lịch sử các lần kiểm tra đã thực hiện."""
 
-import pandas as pd
+import csv
+from io import StringIO
+
 import streamlit as st
 
 from plagiarism_checker.history_service import (
@@ -11,24 +13,27 @@ from views.ui_shared import (
     STATUS_LABELS,
     classify_overall_level,
     format_source,
-    get_system_resources,
     navigate_to,
     render_page_header,
-    render_sidebar_summary,
 )
 from views.auth_ui import require_standard_user_account
 
 
+HISTORY_PAGE_SIZE = 12
+
+
+def _reset_history_page() -> None:
+    st.session_state["history_page_number"] = 1
+
+
 def render_history_page() -> None:
     user = require_standard_user_account()
-    resources = get_system_resources()
-    render_sidebar_summary(resources, active_key="history")
 
     render_page_header(
         "Tra cứu lịch sử kiểm tra",
         "Xem lại danh sách các lần kiểm tra đã thực hiện, lọc theo nguồn nộp "
         "hoặc tỷ lệ trùng lặp tổng thể và mở lại báo cáo chi tiết bất kỳ lúc nào.",
-        eyebrow="Lịch sử · Lưu vết & quản lý phiên",
+        eyebrow="",
     )
 
     filter_col1, filter_col2, filter_col3 = st.columns([2.0, 1.0, 1.3])
@@ -37,12 +42,14 @@ def render_history_page() -> None:
             "Tìm kiếm",
             placeholder="Nhập mã lần kiểm tra, từ khóa nội dung hoặc tên tệp...",
             key="history_search_query",
+            on_change=_reset_history_page,
         )
     with filter_col2:
         source_option = st.selectbox(
             "Nguồn đầu vào",
             options=["Tất cả", "Dán văn bản", "Tải tệp lên"],
             key="history_source_filter",
+            on_change=_reset_history_page,
         )
     with filter_col3:
         score_range = st.slider(
@@ -52,6 +59,7 @@ def render_history_page() -> None:
             value=(0, 100),
             step=5,
             key="history_score_range",
+            on_change=_reset_history_page,
         )
 
     source_map = {
@@ -71,7 +79,7 @@ def render_history_page() -> None:
 
     if not records:
         st.info("Chưa tìm thấy lần kiểm tra nào phù hợp với điều kiện lọc.")
-        if st.button("Thực hiện kiểm tra mới", type="primary"):
+        if st.button("Thực hiện kiểm tra mới", icon=":material/edit_document:", type="primary"):
             navigate_to("submit")
         return
 
@@ -83,20 +91,25 @@ def render_history_page() -> None:
     stat2.metric("Tỷ lệ trùng lặp TB", f"{avg_overlap:.2f}%")
     stat3.metric("Lần kiểm tra gần nhất", str(latest_time))
 
-    st.write("")
+    completed_checks = [row for row in records if row["trang_thai"] == "success"]
+    if len(completed_checks) >= 2:
+        from views.analysis_charts import history_scores_chart, show_figure
 
-    export_df = pd.DataFrame([
+        with st.container(border=True):
+            st.markdown("**Tỷ lệ trùng lặp theo thời gian**")
+            show_figure(
+                history_scores_chart(completed_checks), "history_scores",
+                "Mỗi điểm là tỷ lệ trùng lặp của một lượt kiểm tra đã hoàn thành trong kết quả lọc.",
+            )
+
+    export_rows = [
         {
             "Mã": r["ma_lan_kiem_tra"],
             "Thời gian": r["ngay_hoan_thanh"] or r["ngay_tao"],
             "Nguồn": format_source(r["loai_nguon_dau_vao"], r["ten_tap_tin_dau_vao"]),
             "Trạng thái": STATUS_LABELS.get(r["trang_thai"], r["trang_thai"]),
-            "Số câu vượt ngưỡng / tổng số câu": f"{r['so_cau_dang_chu_y']}/{r['so_cau_dau_vao']}",
+            "Số câu cần đối chiếu / tổng số câu": f"{r['so_cau_dang_chu_y']}/{r['so_cau_dau_vao']}",
             "Tỷ lệ trùng lặp tổng thể (%)": r["diem_tong_the"],
-            "Điểm Hybrid TB theo độ dài (%)": r["diem_trung_binh_ket_hop"],
-            "Alpha (TF-IDF)": r["alpha"],
-            "Ngưỡng": r["nguong_danh_dau"],
-            "Thời gian xử lý (ms)": r["thoi_gian_xu_ly_ms"] or 0,
             "Trích đoạn văn bản": (
                 f"{r['van_ban_goc_dau_vao'][:90]}..."
                 if len(r["van_ban_goc_dau_vao"]) > 90
@@ -104,7 +117,11 @@ def render_history_page() -> None:
             ),
         }
         for r in records
-    ])
+    ]
+    export_csv = StringIO()
+    writer = csv.DictWriter(export_csv, fieldnames=list(export_rows[0]))
+    writer.writeheader()
+    writer.writerows(export_rows)
 
     table_header_col, export_col = st.columns([3.2, 1.0])
     with table_header_col:
@@ -112,13 +129,21 @@ def render_history_page() -> None:
     with export_col:
         st.download_button(
             "Tải CSV lịch sử",
-            data=export_df.to_csv(index=False).encode("utf-8-sig"),
+            icon=":material/download:",
+            data=export_csv.getvalue().encode("utf-8-sig"),
             file_name="lich_su_kiem_tra.csv",
             mime="text/csv",
             width="stretch",
+            on_click="ignore",
         )
 
-    for record in records:
+    page_count = (len(records) + HISTORY_PAGE_SIZE - 1) // HISTORY_PAGE_SIZE
+    page = min(st.session_state.get("history_page_number", 1), page_count)
+    if page_count > 1:
+        st.session_state["history_page_number"] = page
+        page = st.number_input("Trang lịch sử", min_value=1, max_value=page_count, key="history_page_number")
+    first_record = (page - 1) * HISTORY_PAGE_SIZE
+    for record in records[first_record : first_record + HISTORY_PAGE_SIZE]:
         check_id = record["ma_lan_kiem_tra"]
         snippet = " ".join(record["van_ban_goc_dau_vao"].split())
         if len(snippet) > 130:
@@ -135,9 +160,7 @@ def render_history_page() -> None:
                 )
                 st.caption(snippet)
                 st.caption(
-                    f"Cấu hình: {record['alpha']:.0%} TF-IDF / {1.0 - record['alpha']:.0%} SBERT · "
-                    f"Ngưỡng: {record['nguong_danh_dau']:.0%} · "
-                    f"Số câu vượt ngưỡng / tổng số câu: {record['so_cau_dang_chu_y']}/{record['so_cau_dau_vao']}"
+                    f"Số câu cần đối chiếu / tổng số câu: {record['so_cau_dang_chu_y']}/{record['so_cau_dau_vao']}"
                 )
             with metric_col:
                 st.markdown(
@@ -150,6 +173,7 @@ def render_history_page() -> None:
             with action_col:
                 if st.button(
                     "Xem kết quả",
+                    icon=":material/bar_chart:",
                     key=f"view_check_{check_id}",
                     type="primary",
                     width="stretch",
@@ -159,6 +183,7 @@ def render_history_page() -> None:
                     navigate_to("results")
                 if st.button(
                     "Báo cáo",
+                    icon=":material/assignment:",
                     key=f"report_check_{check_id}",
                     width="stretch",
                 ):
@@ -167,6 +192,7 @@ def render_history_page() -> None:
                     navigate_to("report")
                 if st.button(
                     "Xóa",
+                    icon=":material/delete:",
                     key=f"delete_check_{check_id}",
                     width="stretch",
                 ):

@@ -14,9 +14,8 @@ def render_register_page() -> None:
     with mid_col:
         with st.container(border=True):
             st.markdown(
-                "<div class='editorial-eyebrow'>AI Text Similarity · ĐATN</div>"
                 "<h2 class='auth-title'>Đăng ký tài khoản</h2>"
-                "<p class='auth-subtitle'>Tài khoản mới được cấp quyền người dùng tiêu chuẩn.</p>",
+                "<p class='auth-subtitle'>Tạo tài khoản để kiểm tra văn bản và lưu lịch sử của bạn.</p>",
                 unsafe_allow_html=True,
             )
 
@@ -26,14 +25,14 @@ def render_register_page() -> None:
                 display_name = st.text_input("Tên hiển thị", placeholder="Họ và tên hoặc bút danh")
                 p1, p2 = st.columns(2)
                 with p1:
-                    password = st.text_input("Mật khẩu", type="password", help="Ít nhất 10 ký tự.")
+                    password = st.text_input("Mật khẩu", type="password", help="Ít nhất 8 ký tự.")
                 with p2:
                     confirmation = st.text_input("Xác nhận mật khẩu", type="password")
-                submitted = st.form_submit_button("Đăng ký", type="primary", width="stretch")
+                submitted = st.form_submit_button("Đăng ký", icon=":material/person_add:", type="primary", width="stretch")
 
             if submitted:
                 try:
-                    register(username, email, display_name, password, confirmation)
+                    register(username, email, display_name, password, confirmation, acting_user_id=None)
                 except UserInputError as error:
                     st.error(str(error))
                 else:
@@ -43,7 +42,7 @@ def render_register_page() -> None:
             with c1:
                 st.markdown("<p class='auth-switch-label'>Đã có tài khoản?</p>", unsafe_allow_html=True)
             with c2:
-                if st.button("Đăng nhập", key="register_to_login", width="stretch"):
+                if st.button("Đăng nhập", icon=":material/login:", key="register_to_login", width="stretch"):
                     navigate_to("login")
 
 

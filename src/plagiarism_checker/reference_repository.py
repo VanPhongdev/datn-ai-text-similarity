@@ -19,6 +19,10 @@ class ReferenceDocumentConflict(ReferenceRepositoryError):
     pass
 
 
+class DuplicateReferenceContent(ReferenceDocumentConflict):
+    pass
+
+
 class ReferenceDocumentStateError(ReferenceRepositoryError):
     pass
 
@@ -102,10 +106,14 @@ def add_reference_document(
     dimension: int,
     source_type: str = "manual",
     active: bool = True,
+    *,
+    reject_duplicate_content: bool = False,
 ) -> dict:
     """Create document + initial version + segment + vector atomically."""
     with managed_connection() as connection:
         connection.execute("BEGIN IMMEDIATE")
+        if reject_duplicate_content and _has_reference_content(connection, content_hash, normalized_text):
+            raise DuplicateReferenceContent("Nội dung trùng với một phiên bản đã lưu trong kho.")
         existing_titles = connection.execute(
             "SELECT tieu_de FROM tai_lieu_tham_chieu"
         ).fetchall()
@@ -125,6 +133,46 @@ def add_reference_document(
             connection, segment_id, embedding_blob, model_name, model_revision, dimension
         )
         return {"ma_tai_lieu": document_id, "ma_phien_ban_tai_lieu": version_id}
+
+
+def _has_reference_content(connection, content_hash: str, normalized_text: str) -> bool:
+    return connection.execute(
+        """SELECT 1 FROM phien_ban_tai_lieu
+           WHERE hash_noi_dung = ?
+              OR (COALESCE(hash_noi_dung, '') = '' AND van_ban_chuan_hoa = ?)
+           LIMIT 1""",
+        (content_hash, normalized_text),
+    ).fetchone() is not None
+
+
+def reference_content_exists(content_hash: str, normalized_text: str) -> bool:
+    with managed_connection() as connection:
+        return _has_reference_content(connection, content_hash, normalized_text)
+
+
+def list_warehouse_versions(source: str, creator: str, start_date, end_date) -> list[dict]:
+    columns = (
+        "ma_tai_lieu", "tieu_de", "so_phien_ban", "loai_nguon", "ten_tap_tin_nguon",
+        "ngay_tao", "nguoi_tao", "ghi_chu_thay_doi",
+    )
+    with managed_connection() as connection:
+        rows = connection.execute(
+            """SELECT doc.ma_tai_lieu, doc.tieu_de, v.so_phien_ban, v.loai_nguon,
+                      v.ten_tap_tin_nguon, v.ngay_tao,
+                      COALESCE(actor.ten_hien_thi, 'Hệ thống'), v.ghi_chu_thay_doi
+               FROM phien_ban_tai_lieu AS v
+               JOIN tai_lieu_tham_chieu AS doc USING (ma_tai_lieu)
+               LEFT JOIN nguoi_dung AS actor ON actor.ma_nguoi_dung = v.ma_nguoi_tao
+               WHERE (? = 'all' OR v.loai_nguon = ?)
+                 AND (? = '' OR COALESCE(actor.ten_hien_thi, 'Hệ thống') LIKE ?
+                             OR actor.ten_dang_nhap LIKE ?)
+                 AND (? IS NULL OR date(v.ngay_tao) >= ?)
+                 AND (? IS NULL OR date(v.ngay_tao) <= ?)
+               ORDER BY v.ngay_tao DESC, v.ma_phien_ban_tai_lieu DESC LIMIT 100""",
+            (source, source, creator, f"%{creator}%", f"%{creator}%",
+             start_date, start_date, end_date, end_date),
+        ).fetchall()
+    return [dict(zip(columns, row)) for row in rows]
 
 
 def create_reference_version(
@@ -277,6 +325,61 @@ def deactivate_reference_document(document_id: int) -> bool:
         return True
 
 
+def count_active_reference_documents() -> int:
+    with managed_connection() as connection:
+        return connection.execute(
+            "SELECT COUNT(*) FROM tai_lieu_tham_chieu WHERE dang_hoat_dong = 1"
+        ).fetchone()[0]
+
+
+def get_warehouse_chart_data(model_name: str, revision: str, dimension: int, vector_format: str) -> dict:
+    with managed_connection() as connection:
+        sources = connection.execute(
+            """SELECT version.loai_nguon, COUNT(*)
+               FROM tai_lieu_tham_chieu AS doc
+               JOIN phien_ban_tai_lieu AS version ON version.ma_phien_ban_tai_lieu = (
+                   SELECT latest.ma_phien_ban_tai_lieu FROM phien_ban_tai_lieu AS latest
+                   WHERE latest.ma_tai_lieu = doc.ma_tai_lieu
+                   ORDER BY latest.so_phien_ban DESC LIMIT 1
+               )
+               GROUP BY version.loai_nguon
+               ORDER BY COUNT(*) DESC, version.loai_nguon"""
+        ).fetchall()
+        timeline = connection.execute(
+            """WITH added AS (
+                   SELECT date(ngay_tao) AS day, COUNT(*) AS amount
+                   FROM tai_lieu_tham_chieu GROUP BY day
+               ), updated AS (
+                   SELECT date(ngay_tao) AS day, COUNT(DISTINCT ma_tai_lieu) AS amount
+                   FROM phien_ban_tai_lieu WHERE so_phien_ban > 1 GROUP BY day
+               ), days AS (
+                   SELECT day FROM added UNION SELECT day FROM updated
+               )
+               SELECT days.day, COALESCE(added.amount, 0), COALESCE(updated.amount, 0)
+               FROM days LEFT JOIN added USING (day) LEFT JOIN updated USING (day)
+               WHERE days.day IS NOT NULL ORDER BY days.day"""
+        ).fetchall()
+        required, ready = connection.execute(
+            """SELECT COUNT(*), COALESCE(SUM(EXISTS (
+                   SELECT 1 FROM vector_nhung AS vector
+                   WHERE vector.ma_doan = segment.ma_doan
+                     AND vector.ten_mo_hinh = ? AND vector.phien_ban_mo_hinh = ?
+                     AND vector.so_chieu = ? AND vector.dinh_dang_vector = ?
+                     AND vector.da_chuan_hoa_l2 = 1
+               )), 0)
+               FROM tai_lieu_tham_chieu AS doc
+               JOIN phien_ban_tai_lieu AS version ON version.ma_phien_ban_tai_lieu = (
+                   SELECT latest.ma_phien_ban_tai_lieu FROM phien_ban_tai_lieu AS latest
+                   WHERE latest.ma_tai_lieu = doc.ma_tai_lieu
+                   ORDER BY latest.so_phien_ban DESC LIMIT 1
+               )
+               JOIN doan_tham_chieu AS segment USING (ma_phien_ban_tai_lieu)
+               WHERE doc.dang_hoat_dong = 1""",
+            (model_name, revision, dimension, vector_format),
+        ).fetchone()
+    return {"sources": sources, "timeline": timeline, "required": required, "ready": ready}
+
+
 def get_warehouse_overview_stats(
     model_name: str, model_revision: str, dimension: int
 ) -> dict:
@@ -391,10 +494,12 @@ def get_reference_document_detail(document_id: int) -> dict | None:
                 """SELECT dt.ma_doan, dt.loai_phan_doan, dt.thu_tu_doan, dt.noi_dung_goc,
                           dt.noi_dung_chuan_hoa, dt.vi_tri_bat_dau, dt.vi_tri_ket_thuc,
                           EXISTS(SELECT 1 FROM vector_nhung vn WHERE vn.ma_doan = dt.ma_doan
-                            AND vn.ten_mo_hinh = ? AND vn.phien_ban_mo_hinh = ?)
+                            AND vn.ten_mo_hinh = ? AND vn.phien_ban_mo_hinh = ?
+                            AND vn.so_chieu = ? AND vn.dinh_dang_vector = 'float32'
+                            AND vn.da_chuan_hoa_l2 = 1)
                    FROM doan_tham_chieu dt WHERE dt.ma_phien_ban_tai_lieu = ?
                    ORDER BY dt.thu_tu_doan""",
-                (MODEL_NAME, MODEL_REVISION, version[0]),
+                (MODEL_NAME, MODEL_REVISION, EMBEDDING_DIMENSION, version[0]),
             ).fetchall()
             raw = version[4]
             normalized = version[5]

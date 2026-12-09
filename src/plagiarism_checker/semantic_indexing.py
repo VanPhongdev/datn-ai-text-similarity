@@ -4,13 +4,8 @@ import hashlib
 
 from .database import initialize_schema, managed_connection
 from .preprocessing import normalize_text
-from .semantic_matching import (
-    EMBEDDING_DIMENSION,
-    MODEL_NAME,
-    MODEL_REVISION,
-    SentenceBertMatcher,
-)
-from .semantic_storage import save_reference_embedding
+from .semantic_matching import SentenceBertMatcher
+from .semantic_storage import list_pending_reference_segments, save_reference_embedding
 
 
 def sync_reference_corpus(reference_records: list[dict]) -> dict:
@@ -115,33 +110,10 @@ def sync_reference_corpus(reference_records: list[dict]) -> dict:
 
 def get_reference_segments() -> list[tuple[int, str]]:
     """Return active, latest-version segments missing the current embedding."""
-    with managed_connection() as connection:
-        rows = connection.execute(
-            """SELECT dt.ma_doan, dt.noi_dung_chuan_hoa
-               FROM doan_tham_chieu dt
-               JOIN phien_ban_tai_lieu pbt
-                 ON dt.ma_phien_ban_tai_lieu = pbt.ma_phien_ban_tai_lieu
-               JOIN tai_lieu_tham_chieu tlt
-                 ON pbt.ma_tai_lieu = tlt.ma_tai_lieu
-               WHERE tlt.dang_hoat_dong = 1
-                 AND pbt.so_phien_ban = (
-                     SELECT MAX(pbt_moi.so_phien_ban)
-                     FROM phien_ban_tai_lieu pbt_moi
-                     WHERE pbt_moi.ma_tai_lieu = pbt.ma_tai_lieu
-                 )
-                 AND NOT EXISTS (
-                     SELECT 1 FROM vector_nhung vn
-                     WHERE vn.ma_doan = dt.ma_doan
-                       AND vn.ten_mo_hinh = ?
-                       AND vn.phien_ban_mo_hinh = ?
-                       AND vn.so_chieu = ?
-                       AND vn.dinh_dang_vector = 'float32'
-                       AND vn.da_chuan_hoa_l2 = 1
-                 )
-               ORDER BY dt.ma_doan""",
-            (MODEL_NAME, MODEL_REVISION, EMBEDDING_DIMENSION),
-        ).fetchall()
-    return rows
+    return [
+        (segment["ma_doan"], segment["noi_dung_chuan_hoa"])
+        for segment in list_pending_reference_segments()
+    ]
 
 
 def build_reference_index(batch_size: int = 32) -> dict:
@@ -163,7 +135,7 @@ def build_reference_index(batch_size: int = 32) -> dict:
         batch = segments[start : start + batch_size]
         embeddings = matcher.encode([content for _, content in batch])
         for (segment_id, _), embedding in zip(batch, embeddings):
-            save_reference_embedding(segment_id, embedding)
-            saved += 1
+            if save_reference_embedding(segment_id, embedding, only_if_pending=True):
+                saved += 1
 
     return {"total": len(segments), "saved": saved}

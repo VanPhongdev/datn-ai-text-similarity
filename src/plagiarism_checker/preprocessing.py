@@ -1,9 +1,6 @@
 import re
 import unicodedata
 
-from underthesea import sent_tokenize, word_tokenize
-
-
 def normalize_text(text: str) -> str:
     """
     Chuẩn hóa Unicode và khoảng trắng.
@@ -22,6 +19,8 @@ def split_sentences(text: str) -> list[str]:
     if not text:
         return []
 
+    from underthesea import sent_tokenize
+
     return sent_tokenize(text)
 
 
@@ -29,6 +28,8 @@ def tokenize_words(sentence: str) -> list[str]:
     """Tách câu thành các đơn vị từ tiếng Việt."""
     if not sentence:
         return []
+
+    from underthesea import word_tokenize
 
     tokenized = word_tokenize(sentence, format="text")
     return tokenized.split()

@@ -13,19 +13,16 @@ from plagiarism_checker.history_service import (
 from views.ui_shared import (
     STATUS_LABELS,
     classify_overall_level,
-    format_category,
     format_source,
-    get_system_resources,
+    get_history_metadata,
     navigate_to,
     render_page_header,
-    render_sidebar_summary,
 )
 from views.auth_ui import require_standard_user_account
 
 
 def _build_markdown_report(result: dict) -> str:
     summary = result["summary"]
-    config = result["config"]
     segments = result["input_segments"]
     top_refs = result["top_references"]
 
@@ -41,28 +38,22 @@ def _build_markdown_report(result: dict) -> str:
         f"- **Thời gian hoàn thành:** {summary.get('ngay_hoan_thanh') or summary.get('ngay_tao')}",
         f"- **Nguồn đầu vào:** {format_source(summary.get('loai_nguon_dau_vao'), summary.get('ten_tap_tin_dau_vao'))}",
         f"- **Trạng thái:** {STATUS_LABELS.get(summary.get('trang_thai', ''), summary.get('trang_thai', ''))}",
-        f"- **Cấu hình trọng số:** {config['alpha']:.0%} TF-IDF + {1.0 - config['alpha']:.0%} Sentence-BERT",
-        f"- **Ngưỡng đánh dấu câu:** {config['nguong_danh_dau']:.0%}",
         "",
         "## 2. Kết quả tổng thể",
         f"- **Tỷ lệ trùng lặp tổng thể:** {overall_pct:.2f}% ({level_label})",
-        f"- **Điểm Hybrid trung bình theo độ dài:** {summary['diem_trung_binh_ket_hop']:.2f}%",
-        f"- **Điểm Hybrid cao nhất:** {summary['diem_ket_hop_cao_nhat']:.2f}%",
-        f"- **Số câu vượt ngưỡng / tổng số câu:** {summary['so_cau_dang_chu_y']} / {summary['so_cau_dau_vao']}",
+        f"- **Số câu cần đối chiếu / tổng số câu:** {summary['so_cau_dang_chu_y']} / {summary['so_cau_dau_vao']}",
         "",
-        "## 3. Các câu vượt ngưỡng đánh dấu",
+        "## 3. Các câu cần đối chiếu",
     ]
 
     if not flagged_segments:
-        lines.append("Không có câu nào vượt ngưỡng đánh dấu.")
+        lines.append("Không có câu nào cần đối chiếu.")
     else:
         for seg in flagged_segments:
             sent_no = int(seg["thu_tu_doan"]) + 1
             best_ref = seg["matches"][0]["pair_id"] if seg.get("matches") else "N/A"
             lines.append(
-                f"- **Câu #{sent_no}** (Hybrid: {seg['similarity_percentage']:.2f}%, "
-                f"TF-IDF: {seg['diem_tu_vung_tot_nhat'] * 100:.2f}%, "
-                f"SBERT: {seg['diem_ngu_nghia_sau_cat_tot_nhat'] * 100:.2f}%, "
+                f"- **Câu #{sent_no}** (Điểm tương đồng: {seg['similarity_percentage']:.2f}%, "
                 f"Nguồn khớp nhất: {best_ref}): {seg['noi_dung_goc']}"
             )
 
@@ -73,9 +64,8 @@ def _build_markdown_report(result: dict) -> str:
         for ref in top_refs:
             lines.append(
                 f"- **#{ref['thu_hang']} · {ref['pair_id']}** "
-                f"({format_category(ref.get('category'))}) — "
-                f"Hybrid cao nhất: {ref['similarity_percentage']:.2f}%, "
-                f"Số câu vượt ngưỡng: {ref['so_doan_dang_chu_y']}"
+                f"Điểm tương đồng cao nhất: {ref['similarity_percentage']:.2f}%, "
+                f"Số câu cần đối chiếu: {ref['so_doan_dang_chu_y']}"
             )
 
     lines.extend([
@@ -88,7 +78,6 @@ def _build_markdown_report(result: dict) -> str:
 
 def _build_html_report(result: dict) -> str:
     summary = result["summary"]
-    config = result["config"]
     segments = result["input_segments"]
     top_refs = result["top_references"]
     overall_pct = float(summary["diem_tong_the"])
@@ -109,7 +98,7 @@ def _build_html_report(result: dict) -> str:
     flagged_html = (
         "".join(flagged_rows)
         if flagged_rows
-        else "<tr><td colspan='4'>Không có câu nào vượt ngưỡng đánh dấu.</td></tr>"
+        else "<tr><td colspan='4'>Không có câu nào cần đối chiếu.</td></tr>"
     )
 
     ref_rows = []
@@ -117,14 +106,13 @@ def _build_html_report(result: dict) -> str:
         ref_rows.append(
             f"<tr><td>#{ref['thu_hang']}</td>"
             f"<td>{html.escape(str(ref['pair_id']))}</td>"
-            f"<td>{html.escape(format_category(ref.get('category')))}</td>"
             f"<td>{ref['so_doan_dang_chu_y']}</td>"
             f"<td>{ref['similarity_percentage']:.2f}%</td></tr>"
         )
     refs_html = (
         "".join(ref_rows)
         if ref_rows
-        else "<tr><td colspan='5'>Chưa có tài liệu tham chiếu xếp hạng.</td></tr>"
+        else "<tr><td colspan='4'>Chưa có tài liệu tham chiếu xếp hạng.</td></tr>"
     )
 
     return f"""<!DOCTYPE html>
@@ -151,22 +139,21 @@ def _build_html_report(result: dict) -> str:
     </div>
     <h1>Lần kiểm tra #{summary['ma_lan_kiem_tra']}</h1>
     <p><strong>Thời gian:</strong> {html.escape(str(summary.get('ngay_hoan_thanh') or summary.get('ngay_tao')))}<br/>
-       <strong>Nguồn:</strong> {html.escape(format_source(summary.get('loai_nguon_dau_vao'), summary.get('ten_tap_tin_dau_vao')))}<br/>
-       <strong>Cấu hình:</strong> {config['alpha']:.0%} TF-IDF + {1.0 - config['alpha']:.0%} Sentence-BERT · Ngưỡng {config['nguong_danh_dau']:.0%}</p>
+       <strong>Nguồn:</strong> {html.escape(format_source(summary.get('loai_nguon_dau_vao'), summary.get('ten_tap_tin_dau_vao')))}</p>
     <div class="score">{overall_pct:.2f}%</div>
-    <div><strong>{html.escape(level_label)}</strong> · Số câu vượt ngưỡng: {summary['so_cau_dang_chu_y']} / {summary['so_cau_dau_vao']}</div>
+    <div><strong>{html.escape(level_label)}</strong> · Số câu cần đối chiếu: {summary['so_cau_dang_chu_y']} / {summary['so_cau_dau_vao']}</div>
   </div>
   <div class="card">
-    <h2>Các câu vượt ngưỡng đánh dấu</h2>
+    <h2>Các câu cần đối chiếu</h2>
     <table>
-      <thead><tr><th>Câu</th><th>Nội dung</th><th>Hybrid</th><th>Nguồn khớp nhất</th></tr></thead>
+      <thead><tr><th>Câu</th><th>Nội dung</th><th>Điểm tương đồng</th><th>Nguồn khớp nhất</th></tr></thead>
       <tbody>{flagged_html}</tbody>
     </table>
   </div>
   <div class="card">
     <h2>Tài liệu tham chiếu khớp nhất</h2>
     <table>
-      <thead><tr><th>Hạng</th><th>Mã tài liệu</th><th>Phân loại</th><th>Số câu vượt ngưỡng</th><th>Hybrid cao nhất</th></tr></thead>
+      <thead><tr><th>Hạng</th><th>Mã tài liệu</th><th>Số câu cần đối chiếu</th><th>Điểm tương đồng cao nhất</th></tr></thead>
       <tbody>{refs_html}</tbody>
     </table>
   </div>
@@ -177,25 +164,23 @@ def _build_html_report(result: dict) -> str:
 
 def render_report_page() -> None:
     user = require_standard_user_account()
-    resources = get_system_resources()
-    render_sidebar_summary(resources, active_key="report")
 
     render_page_header(
-        "Báo cáo đối chiếu văn bản",
+        "Báo cáo kiểm tra",
         "Tổng hợp định dạng chuẩn học thuật cho lượt kiểm tra đang chọn và hỗ trợ tải xuống "
         "báo cáo Markdown, HTML (in PDF) hoặc dữ liệu bảng CSV.",
-        eyebrow="Báo cáo · Export & Academic Summary",
+        eyebrow="",
     )
 
     try:
         records = list_personal_check_history(user_id=user["ma_nguoi_dung"], status="all")
-    except Exception as error:
-        st.error(f"Không thể tải danh sách lịch sử kiểm tra: {error}")
+    except Exception:
+        st.error("Không thể tải danh sách báo cáo. Vui lòng thử lại.")
         return
 
     if not records:
         st.info("Chưa có lượt kiểm tra nào được lưu để tạo báo cáo.")
-        if st.button("Thực hiện kiểm tra mới", type="primary"):
+        if st.button("Thực hiện kiểm tra mới", icon=":material/edit_document:", type="primary"):
             navigate_to("submit")
         return
 
@@ -228,18 +213,21 @@ def render_report_page() -> None:
         st.session_state["selected_check_id"] = chosen_id
         st.session_state.pop("active_check_result", None)
 
-    detail = get_personal_check_detail(
-        chosen_id,
-        user_id=user["ma_nguoi_dung"],
-        metadata_by_key=resources.get("metadata_by_key", {}),
-    )
+    try:
+        detail = get_personal_check_detail(
+            chosen_id,
+            user_id=user["ma_nguoi_dung"],
+            metadata_by_key=get_history_metadata(),
+        )
+    except Exception:
+        st.error("Không thể đọc chi tiết báo cáo. Vui lòng thử lại.")
+        return
     if detail is None:
         st.warning("Không tìm thấy dữ liệu chi tiết cho lượt kiểm tra đã chọn.")
         return
 
     st.session_state["active_check_result"] = detail
     summary = detail["summary"]
-    config = detail["config"]
     segments = detail["input_segments"]
     top_refs = detail["top_references"]
 
@@ -255,8 +243,6 @@ def render_report_page() -> None:
             </div>
             <div style="font-size:0.88rem; color:#475569;">
                 Nguồn: {html.escape(format_source(summary.get('loai_nguon_dau_vao'), summary.get('ten_tap_tin_dau_vao')))} ·
-                Cấu hình: {config['alpha']:.0%} TF-IDF / {1.0 - config['alpha']:.0%} SBERT ·
-                Ngưỡng câu: {config['nguong_danh_dau']:.0%}
             </div>
         </div>
         """,
@@ -270,10 +256,8 @@ def render_report_page() -> None:
         {
             "Câu": int(seg["thu_tu_doan"]) + 1,
             "Nội dung": seg["noi_dung_goc"],
-            "TF-IDF (%)": round(seg["diem_tu_vung_tot_nhat"] * 100, 2),
-            "SBERT (%)": round(seg["diem_ngu_nghia_sau_cat_tot_nhat"] * 100, 2),
-            "Hybrid (%)": seg["similarity_percentage"],
-            "Vượt ngưỡng": "Có" if seg["dang_chu_y"] == 1 else "Không",
+            "Điểm tương đồng (%)": seg["similarity_percentage"],
+            "Cần đối chiếu": "Có" if seg["dang_chu_y"] == 1 else "Không",
             "Nguồn khớp nhất": (
                 seg["matches"][0]["pair_id"] if seg.get("matches") else "N/A"
             ),
@@ -285,29 +269,35 @@ def render_report_page() -> None:
     with dl1:
         st.download_button(
             "Tải báo cáo Markdown (.md)",
+            icon=":material/download:",
             data=md_report.encode("utf-8"),
             file_name=f"bao_cao_kiem_tra_{chosen_id}.md",
             mime="text/markdown",
             width="stretch",
+            on_click="ignore",
         )
     with dl2:
         st.download_button(
             "Tải báo cáo HTML (.html)",
+            icon=":material/download:",
             data=html_report.encode("utf-8"),
             file_name=f"bao_cao_kiem_tra_{chosen_id}.html",
             mime="text/html",
             width="stretch",
+            on_click="ignore",
         )
     with dl3:
         st.download_button(
             "Tải bảng câu CSV (.csv)",
+            icon=":material/download:",
             data=segments_df.to_csv(index=False).encode("utf-8-sig"),
             file_name=f"chi_tiet_cau_{chosen_id}.csv",
             mime="text/csv",
             width="stretch",
+            on_click="ignore",
         )
     with dl4:
-        if st.button("Mở trang Kết quả", width="stretch"):
+        if st.button("Mở trang Kết quả", icon=":material/bar_chart:", width="stretch"):
             navigate_to("results")
 
     st.divider()
@@ -321,11 +311,8 @@ def render_report_page() -> None:
             {
                 "Hạng": ref["thu_hang"],
                 "Mã tài liệu": ref["pair_id"],
-                "Phân loại": format_category(ref.get("category")),
-                "Số câu vượt ngưỡng": ref["so_doan_dang_chu_y"],
-                "TF-IDF cao nhất (%)": round(ref["diem_tu_vung_cao_nhat"] * 100, 2),
-                "SBERT cao nhất (%)": round(ref["diem_ngu_nghia_cao_nhat"] * 100, 2),
-                "Hybrid cao nhất (%)": ref["similarity_percentage"],
+                "Số câu cần đối chiếu": ref["so_doan_dang_chu_y"],
+                "Điểm tương đồng cao nhất (%)": ref["similarity_percentage"],
             }
             for ref in top_refs
         ])

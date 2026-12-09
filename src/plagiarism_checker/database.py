@@ -29,9 +29,9 @@ def _migrate_nguoi_dung_roles(connection: sqlite3.Connection) -> None:
     connection.commit()
 
 
-def initialize_schema() -> None:
+def initialize_schema(database_path: Path | None = None) -> None:
     """Create the application tables if they have not been initialized."""
-    connection = get_connection()
+    connection = get_connection(database_path)
     try:
         connection.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
         _migrate_nguoi_dung_roles(connection)
@@ -53,10 +53,11 @@ def managed_connection():
     finally:
         connection.close()
 
-def get_connection() -> sqlite3.Connection:
-    DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
+def get_connection(database_path: Path | None = None) -> sqlite3.Connection:
+    path = DATABASE_PATH if database_path is None else database_path
+    path.parent.mkdir(parents=True, exist_ok=True)
 
-    connection = sqlite3.connect(DATABASE_PATH)
+    connection = sqlite3.connect(path)
     connection.execute("PRAGMA foreign_keys = ON")
 
     foreign_keys = connection.execute("PRAGMA foreign_keys").fetchone()[0]

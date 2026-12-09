@@ -10,6 +10,7 @@ font = "sans serif"
 enableStaticServing = true
 
 [client]
+showErrorDetails = "none"
 showSidebarNavigation = false
 toolbarMode = "minimal"
 

@@ -69,7 +69,7 @@ def build_reference_catalog(
             "pair_id": pair_id,
             "category": row.get("category", "N/A"),
             "reference_key": reference_key,
-            "reference_text": row["reference_text"],
+            "reference_text": stored["noi_dung_goc"],
             "ma_doan": stored["ma_doan"],
             "ma_phien_ban_tai_lieu": stored["ma_phien_ban_tai_lieu"],
             "ma_tai_lieu": stored["ma_tai_lieu"],
@@ -157,7 +157,7 @@ def run_plagiarism_check(
     input_segments = []
     aggregated_refs: dict[tuple, dict] = {}
 
-    for span, lex_list, sem_list in zip(spans, lexical_batches, semantic_batches):
+    for span, lex_list, sem_list in zip(spans, lexical_batches, semantic_batches, strict=True):
         raw_sem_by_index = {
             item["reference_index"]: float(item["similarity_score"])
             for item in sem_list
@@ -170,6 +170,7 @@ def run_plagiarism_check(
         )
 
         enriched_matches = []
+        flagged_versions = set()
         for match in combined_top:
             ref_idx = match["reference_index"]
             if not (0 <= ref_idx < len(reference_catalog)):
@@ -224,7 +225,10 @@ def run_plagiarism_check(
                 if enriched["similarity_score"] > existing["diem_tong_hop_cao_nhat"]:
                     existing["diem_tong_hop_cao_nhat"] = enriched["similarity_score"]
                     existing["similarity_percentage"] = enriched["similarity_percentage"]
-                existing["so_doan_dang_chu_y"] += is_flagged
+                if is_flagged and agg_key not in flagged_versions:
+                    existing["so_doan_dang_chu_y"] += 1
+            if is_flagged:
+                flagged_versions.add(agg_key)
 
         if enriched_matches:
             best = enriched_matches[0]
@@ -352,7 +356,7 @@ def run_plagiarism_check(
 
     if persist:
         try:
-            check_id = save_check_result(result, user_id=user_id)
+            check_id = save_check_result(result, user_id=user_id, comparisons=aggregated_refs.values())
         except Exception as error:
             raise CheckResultPersistenceError(
                 "Phân tích đã hoàn tất nhưng không thể lưu kết quả vào lịch sử."

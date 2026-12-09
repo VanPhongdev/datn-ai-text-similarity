@@ -56,7 +56,38 @@ def blob_to_vector(blob, dimension):
     return vector
 
 
-def save_reference_embedding(ma_doan, vector):
+def _pending_reference_segments(connection, segment_id: int | None = None) -> list[dict]:
+    rows = connection.execute(
+        """SELECT segment.ma_doan, segment.noi_dung_chuan_hoa, segment.thu_tu_doan,
+                  doc.ma_tai_lieu, doc.tieu_de
+           FROM doan_tham_chieu AS segment
+           JOIN phien_ban_tai_lieu AS version USING (ma_phien_ban_tai_lieu)
+           JOIN tai_lieu_tham_chieu AS doc USING (ma_tai_lieu)
+           WHERE doc.dang_hoat_dong = 1
+             AND version.so_phien_ban = (
+                 SELECT MAX(newer.so_phien_ban) FROM phien_ban_tai_lieu AS newer
+                 WHERE newer.ma_tai_lieu = doc.ma_tai_lieu
+             )
+             AND NOT EXISTS (
+                 SELECT 1 FROM vector_nhung AS vector
+                 WHERE vector.ma_doan = segment.ma_doan AND vector.ten_mo_hinh = ?
+                   AND vector.phien_ban_mo_hinh = ? AND vector.so_chieu = ?
+                   AND vector.dinh_dang_vector = ? AND vector.da_chuan_hoa_l2 = 1
+             )
+             AND (? IS NULL OR segment.ma_doan = ?)
+           ORDER BY segment.ma_doan""",
+        (MODEL_NAME, MODEL_REVISION, EMBEDDING_DIMENSION, VECTOR_FORMAT, segment_id, segment_id),
+    ).fetchall()
+    keys = ("ma_doan", "noi_dung_chuan_hoa", "thu_tu_doan", "ma_tai_lieu", "tieu_de")
+    return [dict(zip(keys, row)) for row in rows]
+
+
+def list_pending_reference_segments() -> list[dict]:
+    with managed_connection() as connection:
+        return _pending_reference_segments(connection)
+
+
+def save_reference_embedding(ma_doan, vector, *, only_if_pending: bool = False) -> bool:
     """
     Lưu hoặc cập nhật embedding của một đoạn tham chiếu.
 
@@ -67,6 +98,9 @@ def save_reference_embedding(ma_doan, vector):
     blob = vector_to_blob(vector)
 
     with managed_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        if only_if_pending and not _pending_reference_segments(connection, ma_doan):
+            return False
 
         existing = connection.execute(
             """
@@ -128,6 +162,7 @@ def save_reference_embedding(ma_doan, vector):
                 )
             )
 
+    return True
 
 def get_reference_catalog() -> list[dict]:
     """

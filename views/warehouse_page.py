@@ -11,29 +11,78 @@ from plagiarism_checker.reference_service import (
     create_document_version,
     create_reference_document,
     get_reference_document_detail,
+    get_warehouse_chart_data,
     get_warehouse_overview_stats,
     list_reference_documents,
     set_document_active_status,
 )
+from views.analysis_charts import (
+    show_figure,
+    warehouse_sources_chart,
+    warehouse_status_chart,
+    warehouse_timeline_chart,
+)
 from views.auth_ui import require_admin
 from views.ui_shared import (
-    get_system_resources,
-    initialize_system_resources,
+    invalidate_system_resources,
     navigate_to,
     render_page_header,
-    render_sidebar_summary,
 )
+from views.warehouse_operations import render_bulk_import, render_embedding_sync, render_version_history
 
 
 def _clear_system_resource_cache() -> None:
     if st.session_state.get("_test_resources") is None:
-        initialize_system_resources.clear()
+        invalidate_system_resources()
+
+
+def _render_warehouse_charts(stats: dict, data: dict) -> None:
+    if not stats["total_docs"]:
+        st.info("Kho chưa có tài liệu. Các biểu đồ sẽ xuất hiện khi có dữ liệu.")
+        return
+
+    status, source = st.columns(2)
+    with status:
+        with st.container(border=True):
+            st.markdown("**Trạng thái tài liệu**")
+            show_figure(
+                warehouse_status_chart(stats["active_docs"], stats["inactive_docs"]),
+                "warehouse_status",
+                "Tỷ lệ tài liệu đang hoạt động và đã ngừng sử dụng.",
+            )
+    with source:
+        with st.container(border=True):
+            st.markdown("**Tài liệu theo loại nguồn**")
+            if data["sources"]:
+                show_figure(
+                    warehouse_sources_chart(data["sources"]), "warehouse_sources",
+                    "Số tài liệu theo loại nguồn của phiên bản hiện hành.",
+                )
+            else:
+                st.info("Chưa có phiên bản tài liệu để thống kê nguồn.")
+
+    with st.container(border=True):
+        st.markdown("**Biến động kho theo thời gian**")
+        if data["timeline"]:
+            mode = st.radio(
+                "Chỉ số", ["Tài liệu lũy kế", "Thêm và cập nhật theo ngày"],
+                horizontal=True, key="warehouse_timeline_mode",
+            )
+            cumulative = mode == "Tài liệu lũy kế"
+            show_figure(
+                warehouse_timeline_chart(data["timeline"], cumulative), "warehouse_timeline",
+                "Số tài liệu đã ghi nhận lũy kế hoặc số tài liệu được thêm và có phiên bản mới theo ngày.",
+            )
+            st.caption(
+                "Lũy kế theo ngày tạo, gồm cả tài liệu đã ngừng sử dụng."
+                if cumulative else "Mỗi tài liệu có phiên bản mới chỉ tính một lần trong ngày."
+            )
+        else:
+            st.info("Chưa có ngày tạo hoặc ngày cập nhật để lập biểu đồ.")
 
 
 def render_warehouse_page() -> None:
     manager = require_admin()
-    resources = get_system_resources()
-    render_sidebar_summary(resources, active_key="warehouse")
 
     render_page_header(
         "Quản lý kho tài liệu tham chiếu",
@@ -44,24 +93,34 @@ def render_warehouse_page() -> None:
 
     actor_id = manager["ma_nguoi_dung"]
     stats = get_warehouse_overview_stats(actor_id)
+    chart_data = get_warehouse_chart_data(actor_id)
+    notice = st.session_state.pop("warehouse_status_notice", None)
+    if notice:
+        st.success(notice)
 
     k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Tổng tài liệu tham chiếu", f"{stats['total_docs']}")
-    k2.metric("Đang kích hoạt", f"{stats['active_docs']}")
-    k3.metric("Ngừng sử dụng", f"{stats['inactive_docs']}")
-    k4.metric("Tổng phiên bản hiện có", f"{stats['total_versions']}")
+    k1.metric("Tổng tài liệu", stats["total_docs"])
+    k2.metric("Đang hoạt động", stats["active_docs"])
+    k3.metric("Loại nguồn", len(chart_data["sources"]))
+    k4.metric(
+        "Đoạn có embedding", f"{chart_data['ready']}/{chart_data['required']}",
+        help="Số đoạn phiên bản hiện hành có vector tương thích trên tổng số đoạn của tài liệu đang hoạt động.",
+    )
 
     st.write("")
 
-    tab_overview, tab_catalog, tab_add, tab_version = st.tabs([
-        "Tổng quan kho",
-        "Danh sách & Chi tiết tài liệu",
-        "Thêm tài liệu tham chiếu",
-        "Tạo phiên bản mới",
-    ])
+    tab_overview, tab_catalog, tab_add, tab_version, tab_sync, tab_history = st.tabs([
+        ":material/dashboard: Tổng quan kho",
+        ":material/library_books: Danh sách & Chi tiết tài liệu",
+        ":material/note_add: Thêm tài liệu tham chiếu",
+        ":material/add: Tạo phiên bản mới",
+        ":material/sync: Đồng bộ embedding",
+        ":material/history: Lịch sử phiên bản",
+    ], key="warehouse_tabs", on_change="rerun")
 
     # 1. Tổng quan Quản lý kho
     with tab_overview:
+        _render_warehouse_charts(stats, chart_data)
         c1, c2 = st.columns([1.4, 1.6], gap="large")
         with c1:
             st.subheader("Tình trạng chỉ mục so khớp")
@@ -69,7 +128,13 @@ def render_warehouse_page() -> None:
                 st.markdown(f"- **Tài liệu đang đưa vào kho so khớp:** `{stats['active_docs']}`")
                 st.markdown(f"- **Tài liệu đang ngừng sử dụng:** `{stats['inactive_docs']}`")
                 st.markdown(f"- **Tổng số đoạn tham chiếu:** `{stats['total_segments']}`")
-                st.markdown(f"- **Đoạn đang kích hoạt đã có vector:** `{stats['indexed_active_segments']}`")
+                remaining = chart_data["required"] - chart_data["ready"]
+                if not chart_data["required"]:
+                    st.info("Chưa có đoạn đang hoạt động cần lập chỉ mục.")
+                elif remaining:
+                    st.warning(f"Còn {remaining} đoạn chưa có embedding tương thích.")
+                else:
+                    st.success("Đủ embedding cho các đoạn đang hoạt động.")
                 st.caption(
                     "Khi thêm tài liệu, tạo phiên bản mới hoặc kích hoạt/ngừng sử dụng, "
                     "hệ thống tự động đồng bộ lại bộ so khớp TF-IDF và Sentence-BERT."
@@ -206,9 +271,15 @@ def render_warehouse_page() -> None:
                         st.markdown("**Điều khiển trạng thái kho**")
                         if not is_active:
                             st.caption("Tài liệu này hiện chưa được đưa vào kho đối chiếu.")
+                            confirm_enable = st.checkbox(
+                                "Tôi xác nhận muốn đưa tài liệu này vào kho đối chiếu",
+                                key=f"confirm_enable_doc_{selected_doc_id}",
+                            )
                             if st.button(
                                 "Kích hoạt tài liệu",
+                                icon=":material/check_circle:",
                                 key=f"activate_doc_{selected_doc_id}",
+                                disabled=not confirm_enable,
                                 type="primary",
                                 width="stretch",
                             ):
@@ -219,7 +290,9 @@ def render_warehouse_page() -> None:
                                 except Exception as error:
                                     st.error(f"Không thể kích hoạt tài liệu: {error}")
                                 else:
-                                    st.success("Đã kích hoạt tài liệu và đưa vào kho so khớp.")
+                                    st.session_state["warehouse_status_notice"] = (
+                                        "Đã kích hoạt tài liệu và đưa vào kho so khớp."
+                                    )
                                     st.rerun()
                         else:
                             st.caption(
@@ -232,6 +305,7 @@ def render_warehouse_page() -> None:
                             )
                             if st.button(
                                 "Ngừng sử dụng tài liệu",
+                                icon=":material/block:",
                                 key=f"disable_doc_{selected_doc_id}",
                                 disabled=not confirm_disable,
                                 width="stretch",
@@ -242,7 +316,9 @@ def render_warehouse_page() -> None:
                                 except Exception as error:
                                     st.error(f"Không thể ngừng sử dụng tài liệu: {error}")
                                 else:
-                                    st.success("Đã ngừng sử dụng tài liệu khỏi kho so khớp.")
+                                    st.session_state["warehouse_status_notice"] = (
+                                        "Đã ngừng sử dụng tài liệu khỏi kho so khớp."
+                                    )
                                     st.rerun()
 
                 st.markdown("**Các đoạn tham chiếu của phiên bản hiện tại**")
@@ -285,89 +361,102 @@ def render_warehouse_page() -> None:
                             )
 
     # 3. Thêm tài liệu tham chiếu mới
-    with tab_add:
-        st.subheader("Thêm tài liệu tham chiếu mới vào kho")
-        with st.container(border=True):
-            add_title = st.text_input(
-                "Tiêu đề / Mã tài liệu *",
-                placeholder="vd: TLTK_2026_01 hoặc Luận văn Trí tuệ nhân tạo...",
-                key="warehouse_add_title",
-            )
-            add_desc = st.text_area(
-                "Mô tả / Ghi chú nguồn gốc",
-                height=75,
-                placeholder="Thông tin tác giả, năm xuất bản, lĩnh vực hoặc nguồn gốc tài liệu...",
-                key="warehouse_add_desc",
-            )
-            add_note = st.text_input(
-                "Ghi chú khởi tạo phiên bản v1",
-                value="Khởi tạo tài liệu tham chiếu",
-                key="warehouse_add_note",
-            )
-            add_active = st.checkbox(
-                "Kích hoạt đưa vào kho so khớp ngay sau khi lưu",
-                value=True,
-                key="warehouse_add_active",
-            )
-
-            add_mode = st.radio(
-                "Nguồn nội dung tài liệu",
-                options=["Nhập văn bản trực tiếp", "Tải tệp (.txt, .docx)"],
+    if tab_add.open:
+        with tab_add:
+            st.subheader("Thêm tài liệu tham chiếu mới vào kho")
+            add_scope = st.radio(
+                "Cách thêm tài liệu",
+                ["Thêm một tài liệu", "Nhập nhiều tệp"],
                 horizontal=True,
-                key="warehouse_add_mode",
+                key="warehouse_add_scope",
             )
-
-            add_raw_text = ""
-            add_source_type = "manual"
-            add_file_name = None
-
-            if add_mode == "Nhập văn bản trực tiếp":
-                add_raw_text = st.text_area(
-                    "Nội dung văn bản tham chiếu *",
-                    height=220,
-                    placeholder="Nhập hoặc dán nội dung tài liệu tham chiếu tiếng Việt...",
-                    key="warehouse_add_text",
-                )
+            if add_scope == "Nhập nhiều tệp":
+                render_bulk_import(actor_id)
             else:
-                add_source_type = "upload"
-                uploaded = st.file_uploader(
-                    "Chọn tệp tài liệu (.txt hoặc .docx)",
-                    type=["txt", "docx"],
-                    key="warehouse_add_file",
-                )
-                if uploaded is not None:
-                    add_file_name = uploaded.name
-                    try:
-                        add_raw_text = extract_text_from_uploaded_file(
-                            uploaded.name,
-                            uploaded.getvalue(),
-                        )
-                        st.success(f"Đã trích xuất nội dung từ tệp `{add_file_name}` ({len(add_raw_text)} ký tự).")
-                    except ValueError as error:
-                        st.error(str(error))
-                        add_raw_text = ""
+                with st.container(border=True):
+                    add_title = st.text_input(
+                        "Tiêu đề / Mã tài liệu *",
+                        placeholder="vd: TLTK_2026_01 hoặc Luận văn Trí tuệ nhân tạo...",
+                        key="warehouse_add_title",
+                    )
+                    add_desc = st.text_area(
+                        "Mô tả / Ghi chú nguồn gốc",
+                        height=75,
+                        placeholder="Thông tin tác giả, năm xuất bản, lĩnh vực hoặc nguồn gốc tài liệu...",
+                        key="warehouse_add_desc",
+                    )
+                    add_note = st.text_input(
+                        "Ghi chú khởi tạo phiên bản v1",
+                        value="Khởi tạo tài liệu tham chiếu",
+                        key="warehouse_add_note",
+                    )
+                    add_active = st.checkbox(
+                        "Kích hoạt đưa vào kho so khớp ngay sau khi lưu",
+                        value=True,
+                        key="warehouse_add_active",
+                    )
 
-            if st.button("Lưu tài liệu tham chiếu", type="primary", key="warehouse_add_submit"):
-                try:
-                    with st.spinner("Đang lưu tài liệu và cập nhật chỉ mục vector..."):
-                        new_doc_id = create_reference_document(
-                            tieu_de=add_title,
-                            raw_text=add_raw_text,
-                            acting_user_id=actor_id,
-                            mo_ta=add_desc,
-                            loai_nguon=add_source_type,
-                            ten_tap_tin_nguon=add_file_name,
-                            ghi_chu_thay_doi=add_note,
-                            dang_hoat_dong=1 if add_active else 0,
+                    add_mode = st.radio(
+                        "Nguồn nội dung tài liệu",
+                        options=["Nhập văn bản trực tiếp", "Tải tệp (.txt, .docx)"],
+                        horizontal=True,
+                        key="warehouse_add_mode",
+                    )
+
+                    add_raw_text = ""
+                    add_source_type = "manual"
+                    add_file_name = None
+
+                    if add_mode == "Nhập văn bản trực tiếp":
+                        add_raw_text = st.text_area(
+                            "Nội dung văn bản tham chiếu *",
+                            height=220,
+                            placeholder="Nhập hoặc dán nội dung tài liệu tham chiếu tiếng Việt...",
+                            key="warehouse_add_text",
                         )
-                        _clear_system_resource_cache()
-                        st.session_state["warehouse_selected_doc_id"] = new_doc_id
-                except ReferenceServiceError as error:
-                    st.error(str(error))
-                except Exception as error:
-                    st.error(f"Không thể lưu tài liệu mới: {error}")
-                else:
-                    st.success(f"Đã thêm tài liệu #{new_doc_id} thành công.")
+                    else:
+                        add_source_type = "upload"
+                        uploaded = st.file_uploader(
+                            "Chọn tệp tài liệu (.txt hoặc .docx)",
+                            type=["txt", "docx"],
+                            key="warehouse_add_file",
+                        )
+                        if uploaded is not None:
+                            add_file_name = uploaded.name
+                            try:
+                                add_raw_text = extract_text_from_uploaded_file(
+                                    uploaded.name,
+                                    uploaded.getvalue(),
+                                )
+                                st.success(f"Đã trích xuất nội dung từ tệp `{add_file_name}` ({len(add_raw_text)} ký tự).")
+                            except ValueError as error:
+                                st.error(str(error))
+                                add_raw_text = ""
+
+                    if st.button("Lưu tài liệu tham chiếu", icon=":material/save:", type="primary", key="warehouse_add_submit"):
+                        try:
+                            with st.spinner("Đang lưu tài liệu và cập nhật chỉ mục vector..."):
+                                new_doc_id = create_reference_document(
+                                    tieu_de=add_title,
+                                    raw_text=add_raw_text,
+                                    acting_user_id=actor_id,
+                                    mo_ta=add_desc,
+                                    loai_nguon=add_source_type,
+                                    ten_tap_tin_nguon=add_file_name,
+                                    ghi_chu_thay_doi=add_note,
+                                    dang_hoat_dong=1 if add_active else 0,
+                                )
+                                _clear_system_resource_cache()
+                                st.session_state["warehouse_selected_doc_id"] = new_doc_id
+                        except ReferenceServiceError as error:
+                            st.error(str(error))
+                        except Exception as error:
+                            st.error(f"Không thể lưu tài liệu mới: {error}")
+                        else:
+                            st.session_state["warehouse_status_notice"] = (
+                                f"Đã thêm tài liệu #{new_doc_id} thành công."
+                            )
+                            st.rerun()
 
     # 4. Tạo phiên bản mới cho tài liệu hiện có
     with tab_version:
@@ -430,7 +519,7 @@ def render_warehouse_page() -> None:
                             st.error(str(error))
                             ver_raw_text = ""
 
-                if st.button("Tạo phiên bản mới", type="primary", key="warehouse_ver_submit"):
+                if st.button("Tạo phiên bản mới", icon=":material/add:", type="primary", key="warehouse_ver_submit"):
                     try:
                         with st.spinner("Đang lưu phiên bản mới và đồng bộ kho vector..."):
                             new_ver_no = create_document_version(
@@ -448,9 +537,18 @@ def render_warehouse_page() -> None:
                     except Exception as error:
                         st.error(f"Không thể tạo phiên bản mới: {error}")
                     else:
-                        st.success(
+                        st.session_state["warehouse_status_notice"] = (
                             f"Đã tạo phiên bản v{new_ver_no} cho tài liệu #{target_doc_id} thành công."
                         )
+                        st.rerun()
+
+
+    if tab_sync.open:
+        with tab_sync:
+            render_embedding_sync(actor_id)
+    if tab_history.open:
+        with tab_history:
+            render_version_history(actor_id)
 
 
 if __name__ == "__main__":

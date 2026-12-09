@@ -124,6 +124,7 @@ def test_multipage_submit_results_and_history_flow(monkeypatch):
         sample_btn.click().run()
         assert not at.exception
         assert len(at.text_area[0].value) > 0
+        assert not at.slider
 
         submit_btn = next(b for b in at.button if b.label == "Kiểm tra trùng lặp")
         submit_btn.click().run()
@@ -131,9 +132,8 @@ def test_multipage_submit_results_and_history_flow(monkeypatch):
 
         # Đã tự động chuyển sang trang Kết quả kiểm tra
         assert at.session_state["selected_check_id"] == 1
-        metric_labels = [m.label for m in at.metric]
-        assert "Tỷ lệ trùng lặp tổng thể" in metric_labels
-        assert "Số câu vượt ngưỡng / tổng số câu" in metric_labels
+        assert any("câu cần đối chiếu" in m.value for m in at.markdown)
+        assert any("Không được đánh dấu" in m.value for m in at.markdown)
         assert any("Nghi ngờ" in exp.label for exp in at.expander)
 
         # Chuyển sang trang Lịch sử kiểm tra
@@ -147,7 +147,14 @@ def test_multipage_submit_results_and_history_flow(monkeypatch):
         view_btn = next(b for b in at.button if b.label == "Xem kết quả")
         view_btn.click().run()
         assert not at.exception
-        assert "Tỷ lệ trùng lặp tổng thể" in [m.label for m in at.metric]
+        assert any("Tỷ lệ trùng lặp tổng thể" in m.value for m in at.markdown)
+        assert any("Nghi ngờ cao" in m.value for m in at.markdown)
+
+        next(b for b in at.button if b.label == "Xuất báo cáo").click().run()
+        assert not at.exception
+        assert any("Báo cáo kiểm tra" in m.value for m in at.markdown)
+        next(b for b in at.button if b.label == "Mở trang Kết quả").click().run()
+        assert not at.exception
 
         # Quay lại lịch sử và thử bộ lọc tìm kiếm không khớp, rồi xóa bản ghi
         history_btn = next(b for b in at.button if b.label == "Tra cứu lịch sử")
@@ -179,15 +186,15 @@ def test_multipage_submit_results_and_history_flow(monkeypatch):
         assert any("Chưa có lượt kiểm tra" in info.value for info in at.info)
 
         # Kiểm tra trang Phương pháp & đánh giá
-        at.switch_page("views/methodology_page.py").run()
-        assert not at.exception
-        assert any("Quy trình xử lý 4 bước" in s.value for s in at.subheader)
+        with pytest.raises(ValueError):
+            at.switch_page("views/methodology_page.py").run()
     finally:
         if db_path.exists():
             db_path.unlink()
 
 
-def test_login_and_registration_pages_render_without_authentication():
+def test_login_and_registration_pages_render_without_authentication(tmp_path, monkeypatch):
+    monkeypatch.setattr(database, "DATABASE_PATH", tmp_path / "accounts.db")
     root = Path(__file__).resolve().parents[1]
     at = AppTest.from_file(str(root / "app.py"), default_timeout=20)
     at.run()
@@ -197,6 +204,13 @@ def test_login_and_registration_pages_render_without_authentication():
     at.switch_page("views/register_page.py").run()
     assert not at.exception
     assert any("Đăng ký tài khoản" in item.value for item in at.markdown)
+
+    values = ("audit_user", "audit@example.org", "Audit User", "audit-pass-2026", "audit-pass-2026")
+    for field, value in zip(at.text_input, values, strict=True):
+        field.set_value(value)
+    next(button for button in at.button if button.label == "Đăng ký").click().run()
+    assert not at.exception
+    assert any("Tạo tài khoản thành công" in item.value for item in at.success)
 
 
 def test_profile_and_admin_dashboard_role_access(monkeypatch):
@@ -222,6 +236,10 @@ def test_profile_and_admin_dashboard_role_access(monkeypatch):
         at.switch_page("views/profile_page.py").run()
         assert not at.exception
         assert any("Hồ sơ tài khoản" in m.value for m in at.markdown)
+        next(field for field in at.text_input if field.label == "Tên hiển thị").set_value("Updated User")
+        next(button for button in at.button if button.label == "Lưu thông tin").click().run()
+        assert not at.exception
+        assert any("Đã cập nhật thông tin tài khoản" in item.value for item in at.success)
 
         # The admin route is omitted from a normal user's registered navigation.
         with pytest.raises(ValueError):

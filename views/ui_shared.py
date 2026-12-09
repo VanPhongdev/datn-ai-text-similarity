@@ -2,9 +2,11 @@
 
 import html
 import sys
+from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import nullcontext
 from pathlib import Path
+from threading import Lock
 
-import numpy as np
 import streamlit as st
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,15 +14,13 @@ SRC_DIR = ROOT / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from plagiarism_checker.check_service import build_reference_catalog
 from plagiarism_checker.dataset_loader import load_dataset
-from plagiarism_checker.lexical_matching import TfidfLexicalMatcher
-from plagiarism_checker.semantic_indexing import (
-    build_reference_index,
-    sync_reference_corpus,
-)
-from plagiarism_checker.semantic_matching import MODEL_NAME, SentenceBertMatcher
-from plagiarism_checker.semantic_storage import get_reference_catalog
+from plagiarism_checker.semantic_matching import MODEL_NAME
+
+
+_resource_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="matching")
+_resource_lock = Lock()
+_resource_future: Future[dict] | None = None
 
 
 PALETTE = {
@@ -62,20 +62,19 @@ STATUS_LABELS = {
 }
 
 NAV_ITEMS = [
-    ("home", "Trang chủ", "🏠"),
-    ("submit", "Kiểm tra mới", "📝"),
-    ("results", "Kết quả", "📊"),
-    ("history", "Lịch sử", "🕘"),
-    ("report", "Báo cáo", "📑"),
-    ("methodology", "Phương pháp & đánh giá", "🔬"),
-    ("profile", "Tài khoản", "👤"),
+    ("home", "Trang chủ"),
+    ("submit", "Kiểm tra mới"),
+    ("results", "Kết quả"),
+    ("history", "Lịch sử"),
+    ("report", "Báo cáo"),
+    ("profile", "Tài khoản"),
 ]
 
 ADMIN_NAV_ITEMS = [
-    ("admin", "Dashboard Admin", "🛡️"),
-    ("warehouse", "Quản lý kho tài liệu", "🗄️"),
-    ("methodology", "Phương pháp & đánh giá", "🔬"),
-    ("profile", "Hồ sơ quản trị", "👤"),
+    ("admin", "Dashboard Admin"),
+    ("warehouse", "Quản lý kho tài liệu"),
+    ("methodology", "Phương pháp & đánh giá"),
+    ("profile", "Hồ sơ quản trị"),
 ]
 
 
@@ -98,7 +97,7 @@ def classify_overall_level(score_pct: float) -> tuple[str, str, str]:
         return "level-high", "Mức độ trùng lặp cao — Đáng chú ý", PALETTE["high"]
     if score_pct >= 20.0:
         return "level-medium", "Mức độ trùng lặp trung bình — Cần rà soát", PALETTE["medium"]
-    return "level-low", "Mức độ trùng lặp thấp — An toàn", PALETTE["low"]
+    return "level-low", "Mức độ trùng lặp thấp", PALETTE["low"]
 
 
 def init_session_state() -> None:
@@ -603,31 +602,24 @@ def render_page_header(
     subtitle: str,
     eyebrow: str = "Hệ thống đối chiếu trùng lặp văn bản tiếng Việt",
 ) -> None:
+    eyebrow_html = f'<div class="editorial-eyebrow">{html.escape(eyebrow)}</div>' if eyebrow else ""
     st.markdown(
-        f"""
-        <div class="editorial-header">
-            <div class="editorial-eyebrow">{html.escape(eyebrow)}</div>
-            <h1>{html.escape(title)}</h1>
-            <p>{html.escape(subtitle)}</p>
-        </div>
-        """,
+        f'<div class="editorial-header">{eyebrow_html}'
+        f"<h1>{html.escape(title)}</h1><p>{html.escape(subtitle)}</p></div>",
         unsafe_allow_html=True,
     )
 
 
-@st.cache_resource
 def initialize_system_resources() -> dict:
     """Khởi tạo dataset, TF-IDF, Sentence-BERT và đồng bộ kho vector SQLite."""
-    dataset = load_dataset()
-    if not dataset:
-        return {
-            "lexical_matcher": None,
-            "semantic_matcher": None,
-            "dataset": [],
-            "reference_catalog": [],
-            "metadata_by_key": {},
-        }
+    import numpy as np
+    from plagiarism_checker.check_service import build_reference_catalog
+    from plagiarism_checker.lexical_matching import TfidfLexicalMatcher
+    from plagiarism_checker.semantic_indexing import build_reference_index, sync_reference_corpus
+    from plagiarism_checker.semantic_matching import SentenceBertMatcher
+    from plagiarism_checker.semantic_storage import get_reference_catalog
 
+    dataset = load_dataset()
     sync_reference_corpus(dataset)
     build_reference_index()
 
@@ -668,22 +660,57 @@ def initialize_system_resources() -> dict:
     }
 
 
+def warm_system_resources() -> Future[dict] | None:
+    """Start at most one corpus build for all sessions in this process."""
+    global _resource_future
+    if st.session_state.get("_test_resources") is not None:
+        return None
+    with _resource_lock:
+        if _resource_future is None:
+            _resource_future = _resource_executor.submit(initialize_system_resources)
+        return _resource_future
+
+
+def invalidate_system_resources() -> None:
+    global _resource_future
+    with _resource_lock:
+        if _resource_future is not None:
+            _resource_future.cancel()
+            _resource_future = None
+
+
 def get_system_resources() -> dict:
-    init_session_state()
+    global _resource_future
     test_resources = st.session_state.get("_test_resources")
     if test_resources is not None:
         return test_resources
+    while True:
+        future = warm_system_resources()
+        try:
+            waiting = nullcontext() if future.done() else st.spinner("Đang chuẩn bị mô hình và kho tham chiếu...")
+            with waiting:
+                resources = future.result()
+        except Exception:
+            with _resource_lock:
+                if future is not _resource_future:
+                    continue
+                _resource_future = None
+            raise
+        with _resource_lock:
+            if future is _resource_future:
+                return resources
+
+
+def get_history_metadata() -> dict:
+    """Recover CSV display labels without initializing the matching models."""
     try:
-        return initialize_system_resources()
-    except Exception as error:
-        st.error(f"Không thể khởi tạo hệ thống: {error}")
-        st.info(
-            "Nếu model chưa có trong Hugging Face cache, hãy kết nối Internet để "
-            "tải model/revision đã cấu hình. Sau khi tải thành công, ứng dụng có "
-            "thể dùng snapshot trong cache ở lần chạy tiếp theo. Kiểm tra thêm "
-            "HF_HOME/HF_HUB_CACHE và thư viện sentence-transformers nếu lỗi còn tiếp diễn."
-        )
-        st.stop()
+        rows = load_dataset()
+    except (OSError, UnicodeError):
+        return {}
+    return {
+        f"dataset:{row['pair_id']}": {"pair_id": row["pair_id"], "category": row.get("category", "N/A")}
+        for row in rows if row.get("pair_id")
+    }
 
 
 def navigate_to(page_key: str) -> None:
@@ -698,55 +725,36 @@ def render_top_navbar(active_key: str | None = None) -> None:
     init_session_state()
 
 
-def render_sidebar_summary(resources: dict, active_key: str | None = None) -> None:
-    init_session_state()
+def render_sidebar_summary(account: dict) -> None:
+    is_admin = account["vai_tro"] == "admin"
     with st.sidebar:
         st.markdown(
-            """
-            <div class="sidebar-brand">
-                <div class="sidebar-eyebrow">ĐATN · Academic Editorial</div>
-                <div class="sidebar-title">Kiểm tra trùng lặp văn bản</div>
-                <div class="sidebar-sub">TF-IDF · Sentence-BERT</div>
-            </div>
-            """,
+            '<div class="sidebar-brand">'
+            '<div class="sidebar-title">Kiểm tra trùng lặp văn bản</div>'
+            '</div>',
             unsafe_allow_html=True,
         )
 
-        from views.auth_ui import current_user, logout
-        account = current_user()
-        pages = st.session_state.get("_nav_pages", {})
+        from views.auth_ui import logout
 
-        if pages:
-            if account is None:
-                if "login" in pages:
-                    st.page_link(pages["login"], label="Đăng nhập", icon="🔐")
-                if "register" in pages:
-                    st.page_link(pages["register"], label="Đăng ký", icon="✍️")
-            elif account.get("vai_tro") == "admin":
-                for key, label, icon in ADMIN_NAV_ITEMS:
-                    if key in pages:
-                        st.page_link(pages[key], label=label, icon=icon)
-            else:
-                for key, label, icon in NAV_ITEMS:
-                    if key in pages:
-                        st.page_link(pages[key], label=label, icon=icon)
+        pages = st.session_state["_nav_pages"]
+        for key, label in ADMIN_NAV_ITEMS if is_admin else NAV_ITEMS:
+            st.page_link(pages[key], label=label)
 
         st.divider()
-        catalog = resources.get("reference_catalog", [])
-        st.markdown(
-            f"<div class='sidebar-meta-card'>"
-            f"<div><strong>Kho tham chiếu:</strong> {len(catalog)} văn bản</div>"
-            f"<div><strong>Mô hình:</strong> <code>{html.escape(MODEL_NAME.split('/')[-1])}</code></div>"
-            f"</div>",
-            unsafe_allow_html=True,
-        )
+        if is_admin:
+            st.markdown(
+                f"<div class='sidebar-meta-card'>"
+                f"<div><strong>Mô hình:</strong> <code>{html.escape(MODEL_NAME.split('/')[-1])}</code></div>"
+                f"</div>",
+                unsafe_allow_html=True,
+            )
 
-        if account:
-            st.write("")
-            role_vn = "Quản trị viên" if account.get("vai_tro") == "admin" else "Người dùng"
-            st.caption(f"**{html.escape(account['ten_hien_thi'])}** · {role_vn}")
-            if st.button("Đăng xuất", key="sidebar_logout", width="stretch"):
-                logout()
+        st.write("")
+        role_vn = "Quản trị viên" if is_admin else "Người dùng"
+        st.caption(f"**{html.escape(account['ten_hien_thi'])}** · {role_vn}")
+        if st.button("Đăng xuất", icon=":material/logout:", key="sidebar_logout", width="stretch"):
+            logout()
 
 
 def build_highlighted_html(
@@ -779,9 +787,7 @@ def build_highlighted_html(
         severity = seg.get("severity", "low")
         sentence_no = int(seg["thu_tu_doan"]) + 1
         tooltip = html.escape(
-            f"Câu #{sentence_no} | Kết hợp: {score_pct:.2f}% "
-            f"(TF-IDF: {seg['diem_tu_vung_tot_nhat'] * 100:.1f}%, "
-            f"SBERT: {seg['diem_ngu_nghia_sau_cat_tot_nhat'] * 100:.1f}%)"
+            f"Câu #{sentence_no} · Điểm tương đồng: {score_pct:.2f}%"
         )
 
         if seg.get("dang_chu_y") == 1:

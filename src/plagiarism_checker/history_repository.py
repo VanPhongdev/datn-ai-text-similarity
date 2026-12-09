@@ -37,6 +37,8 @@ def _ensure_default_user(connection) -> int:
 def _format_pair_id(reference_key: str) -> str:
     if reference_key.startswith("dataset:"):
         return reference_key[len("dataset:"):]
+    if reference_key.startswith("manual:"):
+        return reference_key[len("manual:"):]
     return reference_key
 
 
@@ -47,14 +49,14 @@ def _classify_severity(score: float, flag_threshold: float) -> str:
     return "high" if score >= high_cutoff else "medium"
 
 
-def save_check_result(result: dict, user_id: int | None = None) -> int:
+def save_check_result(result: dict, user_id: int | None = None, *, comparisons=None) -> int:
     """Lưu kết quả một lần kiểm tra cùng cấu hình, đoạn đầu vào và đối chiếu."""
     initialize_schema()
 
     summary = result["summary"]
     config = result["config"]
     segments = result["input_segments"]
-    top_references = result["top_references"]
+    references = result["top_references"] if comparisons is None else comparisons
 
     with managed_connection() as connection:
         owner_id = int(user_id) if user_id is not None else _ensure_default_user(connection)
@@ -190,7 +192,7 @@ def save_check_result(result: dict, user_id: int | None = None) -> int:
             )
 
         comparison_ids_by_version: dict[int, int] = {}
-        for ref in top_references:
+        for ref in references:
             version_id = ref.get("ma_phien_ban_tai_lieu")
             if version_id is None:
                 continue
@@ -213,7 +215,7 @@ def save_check_result(result: dict, user_id: int | None = None) -> int:
                     ref["diem_ngu_nghia_cao_nhat"],
                     ref["diem_tong_hop_cao_nhat"],
                     ref["so_doan_dang_chu_y"],
-                    ref["thu_hang"],
+                    ref.get("thu_hang"),
                 ),
             )
             comparison_ids_by_version[version_id] = int(comp_cursor.lastrowid)
@@ -564,7 +566,7 @@ def get_check_detail(
             "ma_phien_ban_tai_lieu": m_row[9],
             "reference_key": reference_key,
             "pair_id": meta.get("pair_id", pair_id),
-            "category": meta.get("category", "N/A"),
+            "category": meta.get("category", "manual" if reference_key.startswith("manual:") else "N/A"),
             "reference_text": m_row[7],
             "lexical_score": float(m_row[2] or 0.0),
             "raw_semantic_score": float(m_row[3] or 0.0),
@@ -606,7 +608,7 @@ def get_check_detail(
             "ma_phien_ban_tai_lieu": ref[0],
             "reference_key": reference_key,
             "pair_id": meta.get("pair_id", pair_id),
-            "category": meta.get("category", "N/A"),
+            "category": meta.get("category", "manual" if reference_key.startswith("manual:") else "N/A"),
             "reference_text": ref[7],
             "diem_tu_vung_cao_nhat": float(ref[1] or 0.0),
             "diem_ngu_nghia_cao_nhat": float(ref[2] or 0.0),

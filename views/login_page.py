@@ -3,7 +3,7 @@
 import streamlit as st
 
 from plagiarism_checker.user_service import login
-from views.auth_ui import inject_auth_layout
+from views.auth_ui import inject_auth_layout, start_browser_session
 from views.ui_shared import navigate_to
 
 
@@ -23,24 +23,21 @@ def render_login_page() -> None:
             with st.form("login_form"):
                 username = st.text_input("Tên đăng nhập", placeholder="Nhập tên đăng nhập...")
                 password = st.text_input("Mật khẩu", type="password", placeholder="Nhập mật khẩu...")
-                submitted = st.form_submit_button("Đăng nhập", type="primary", width="stretch")
+                submitted = st.form_submit_button("Đăng nhập", icon=":material/login:", type="primary", width="stretch")
 
             if submitted:
                 user, error = login(username, password)
                 if error:
                     st.error(error)
                 else:
-                    st.session_state["authenticated_user_id"] = user["ma_nguoi_dung"]
-                    st.session_state["authenticated_user"] = user
-                    st.session_state.pop("active_check_result", None)
-                    st.session_state.pop("selected_check_id", None)
+                    start_browser_session(user)
                     st.rerun()
 
             c1, c2 = st.columns([1.25, 1.35], vertical_alignment="center")
             with c1:
                 st.markdown("<p class='auth-switch-label'>Chưa có tài khoản?</p>", unsafe_allow_html=True)
             with c2:
-                if st.button("Tạo tài khoản mới", key="login_to_register", width="stretch"):
+                if st.button("Tạo tài khoản mới", icon=":material/person_add:", key="login_to_register", width="stretch"):
                     navigate_to("register")
 
 

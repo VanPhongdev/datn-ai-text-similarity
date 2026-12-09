@@ -1,9 +1,11 @@
 """Authorized business operations for the reference-document corpus."""
 
 import hashlib
+from pathlib import Path
 
 from . import reference_repository as repository
 from .database import managed_connection
+from .file_parser import extract_text_from_uploaded_file
 from .preprocessing import normalize_text
 from .semantic_matching import (
     EMBEDDING_DIMENSION,
@@ -11,7 +13,12 @@ from .semantic_matching import (
     MODEL_REVISION,
     SentenceBertMatcher,
 )
-from .semantic_storage import VECTOR_FORMAT, vector_to_blob
+from .semantic_storage import (
+    VECTOR_FORMAT,
+    list_pending_reference_segments,
+    save_reference_embedding,
+    vector_to_blob,
+)
 
 
 class ReferenceServiceError(ValueError):
@@ -99,6 +106,8 @@ def add_reference_document(
     embedder=None,
     source_type: str = "manual",
     active: bool = True,
+    *,
+    reject_duplicate_content: bool = False,
 ) -> dict:
     """Create an active manual document and its first version atomically."""
     actor_id = _require_admin(acting_user_id)
@@ -132,6 +141,7 @@ def add_reference_document(
         dimension=EMBEDDING_DIMENSION,
         source_type=source_type,
         active=bool(active),
+        reject_duplicate_content=reject_duplicate_content,
     )
     return {
         **result,
@@ -139,6 +149,102 @@ def add_reference_document(
         "so_phien_ban": 1,
         "dang_hoat_dong": bool(active),
     }
+
+
+def prepare_reference_import(files, acting_user_id: int) -> list[dict]:
+    _require_admin(acting_user_id)
+    seen = set()
+    preview = []
+    for filename, data in files:
+        title = Path(filename).stem.strip()
+        try:
+            if not title or len(title) > 250 or len(filename) > 255:
+                raise ReferenceServiceError("Tên tệp cần hợp lệ và tiêu đề không quá 250 ký tự.")
+            content = extract_text_from_uploaded_file(filename, data)
+            _, normalized = _validate_content(content)
+            digest = _hash(normalized)
+            if digest in seen or repository.reference_content_exists(digest, normalized):
+                preview.append(dict(filename=filename, title=title, status="Trùng nội dung",
+                                    message="Nội dung đã có trong kho hoặc trong lô hiện tại.", content=None))
+                continue
+            seen.add(digest)
+        except ValueError as error:
+            preview.append(dict(filename=filename, title=title, status="Không hợp lệ",
+                                message=str(error), content=None))
+            continue
+        preview.append(dict(filename=filename, title=title, status="Sẵn sàng", message="", content=content))
+    return preview
+
+
+def import_reference_batch(preview, acting_user_id: int, *, active: bool = True, progress=None, embedder=None) -> list[dict]:
+    _require_admin(acting_user_id)
+    results = []
+    for index, entry in enumerate(preview, start=1):
+        result = {key: entry[key] for key in ("filename", "title", "status", "message")}
+        if entry["content"] is not None:
+            try:
+                document = add_reference_document(
+                    entry["title"], entry["content"], acting_user_id,
+                    source_filename=entry["filename"], source_type="upload",
+                    version_note="Nhập tài liệu hàng loạt", active=active, embedder=embedder,
+                    reject_duplicate_content=True,
+                )
+            except ReferencePermissionError:
+                raise
+            except repository.DuplicateReferenceContent as error:
+                result.update(status="Trùng nội dung", message=str(error))
+            except Exception as error:
+                result.update(status="Lỗi nhập", message=str(error))
+            else:
+                result.update(status="Đã nhập", message=f"Tài liệu #{document['ma_tai_lieu']}")
+        results.append(result)
+        if progress is not None:
+            progress(index, len(preview))
+    return results
+
+
+def list_pending_embeddings(acting_user_id: int) -> list[dict]:
+    _require_admin(acting_user_id)
+    return list_pending_reference_segments()
+
+
+def sync_pending_embeddings(acting_user_id: int, segment_ids, *, progress=None, embedder=None) -> list[dict]:
+    requested = set(segment_ids)
+    pending = [
+        segment for segment in list_pending_embeddings(acting_user_id)
+        if segment["ma_doan"] in requested
+    ]
+    if not pending:
+        return []
+    matcher = SentenceBertMatcher() if embedder is None else embedder
+    results = []
+    for index, segment in enumerate(pending, start=1):
+        segment_id = segment["ma_doan"]
+        result = {key: segment[key] for key in ("ma_doan", "ma_tai_lieu", "tieu_de")}
+        try:
+            embeddings = matcher.encode([segment["noi_dung_chuan_hoa"]])
+            if len(embeddings) != 1:
+                raise ReferenceServiceError("Model trả về số embedding không khớp.")
+            saved = save_reference_embedding(segment_id, embeddings[0], only_if_pending=True)
+        except Exception as error:
+            result.update(status="Lỗi đồng bộ", message=str(error))
+        else:
+            result.update(status="Đã đồng bộ" if saved else "Đã bỏ qua", message="")
+        results.append(result)
+        if progress is not None:
+            progress(index, len(pending))
+    return results
+
+
+def list_warehouse_versions(acting_user_id: int, source="all", creator="", start_date=None, end_date=None) -> list[dict]:
+    _require_admin(acting_user_id)
+    if start_date and end_date and start_date > end_date:
+        raise ReferenceServiceError("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")
+    return repository.list_warehouse_versions(
+        source, creator.strip(),
+        start_date.isoformat() if start_date else None,
+        end_date.isoformat() if end_date else None,
+    )
 
 
 def create_reference_version(
@@ -274,6 +380,13 @@ def get_warehouse_overview_stats(acting_user_id: int) -> dict:
     )
 
 
+def get_warehouse_chart_data(acting_user_id: int) -> dict:
+    _require_admin(acting_user_id)
+    return repository.get_warehouse_chart_data(
+        MODEL_NAME, MODEL_REVISION, EMBEDDING_DIMENSION, VECTOR_FORMAT
+    )
+
+
 def create_reference_document(
     tieu_de: str,
     raw_text: str,
@@ -334,4 +447,6 @@ __all__ = [
     "list_reference_documents", "get_reference_document_detail",
     "get_warehouse_overview_stats", "create_reference_document",
     "create_document_version", "set_document_active_status",
+    "prepare_reference_import", "import_reference_batch", "list_pending_embeddings",
+    "sync_pending_embeddings", "list_warehouse_versions",
 ]

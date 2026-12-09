@@ -2,7 +2,7 @@
 
 ## Hệ thống đánh giá mức độ trùng lặp văn bản tiếng Việt
 
-Ứng dụng thử nghiệm hai phương pháp so khớp văn bản: TF-IDF cho tương đồng từ vựng và Sentence-BERT cho tương đồng ngữ nghĩa. Kết quả được hiển thị riêng theo từng phương pháp và có thể xem thêm xếp hạng kết hợp.
+Ứng dụng thử nghiệm hai phương pháp so khớp văn bản: TF-IDF cho tương đồng từ vựng và Sentence-BERT cho tương đồng ngữ nghĩa. Giao diện người dùng hiển thị điểm tổng hợp, các câu cần đối chiếu và nguồn tham chiếu.
 
 ## Chức năng hiện có
 
@@ -20,16 +20,16 @@ Module `src/plagiarism_checker/semantic_matching.py` dùng model đa ngôn ngữ
 
 ### Kết hợp kết quả
 
-Module `src/plagiarism_checker/hybrid_matching.py` kết hợp điểm TF-IDF và Sentence-BERT theo trọng số điều chỉnh được trên Streamlit. Mặc định hai phương pháp có trọng số 50/50. Điểm kết hợp phục vụ xếp hạng thử nghiệm, không phải xác suất đạo văn.
+Module `src/plagiarism_checker/hybrid_matching.py` kết hợp điểm TF-IDF và Sentence-BERT với trọng số mặc định 50/50 trong giao diện kiểm tra. Điểm kết hợp phục vụ xếp hạng thử nghiệm, không phải xác suất đạo văn.
 
 ### Cách đọc điểm và tỷ lệ tổng thể
 
-- **TF-IDF/Cosine** phản ánh mức tương đồng từ vựng; **Sentence-BERT/Cosine** phản ánh mức tương đồng ngữ nghĩa. Cosine Sentence-BERT gốc được giữ để hiển thị; khi tính Hybrid, giá trị âm được cắt về 0.
-- **Điểm Hybrid** được tính theo công thức hiện tại: `alpha × TF-IDF + (1 - alpha) × max(0, Sentence-BERT cosine)`. Với mỗi câu, hệ thống lấy kết quả Hybrid tốt nhất; câu được đánh dấu khi điểm này lớn hơn hoặc bằng ngưỡng do người dùng chọn.
+- **TF-IDF/Cosine** phản ánh mức tương đồng từ vựng; **Sentence-BERT/Cosine** phản ánh mức tương đồng ngữ nghĩa. Cosine Sentence-BERT gốc được lưu trong kết quả đối chiếu, khi tính Hybrid, giá trị âm được cắt về 0.
+- **Điểm Hybrid** được tính theo công thức hiện tại: `alpha × TF-IDF + (1 - alpha) × max(0, Sentence-BERT cosine)`. Với mỗi câu, hệ thống lấy kết quả Hybrid tốt nhất; câu được đánh dấu khi điểm này lớn hơn hoặc bằng ngưỡng dùng cho lượt kiểm tra.
 - **Số câu vượt ngưỡng / tổng số câu** là số đếm, không phải tỷ lệ phần trăm câu. Ứng dụng không tính riêng phần trăm câu vượt ngưỡng.
 - **Tỷ lệ tổng thể** = `tổng đơn vị/token thuộc các câu vượt ngưỡng / tổng đơn vị/token của văn bản đầu vào × 100%`. Độ dài mỗi câu được lấy từ số token do bộ tách từ Underthesea trả về; dấu câu có thể được tính là token. Nếu không có token, code dùng số phần tử theo khoảng trắng; nếu vẫn bằng 0 thì tính tối thiểu 1 đơn vị cho câu đã tách được.
 - **Điểm Hybrid trung bình theo độ dài** là trung bình có trọng số theo số đơn vị/token của các câu. **Điểm Hybrid cao nhất** là điểm câu lớn nhất. Cả hai là chỉ số riêng, không phải tỷ lệ tổng thể.
-- Mức phân loại tổng thể hiện dùng các mốc cố định: dưới 20% là thấp, từ 20% đến dưới 50% là trung bình, từ 50% trở lên là cao. Đây là quy tắc phân loại riêng, không thay đổi theo ngưỡng đánh dấu câu mà người dùng chọn.
+- Mức phân loại tổng thể hiện dùng các mốc cố định: dưới 20% là thấp, từ 20% đến dưới 50% là trung bình, từ 50% trở lên là cao. Đây là quy tắc phân loại riêng, không thay đổi theo ngưỡng đánh dấu câu.
 
 Các điểm và tỷ lệ trên hỗ trợ rà soát mức độ tương đồng; chúng không phải xác suất đạo văn và không tự đưa ra kết luận một văn bản đã đạo văn.
 
@@ -38,25 +38,12 @@ Các điểm và tỷ lệ trên hỗ trợ rà soát mức độ tương đồn
 Các tham chiếu trong `data/experimental/text_pairs.csv` được đồng bộ vào SQLite dưới dạng phiên bản tài liệu và đoạn tham chiếu. Embedding float32 được lưu trong bảng `vector_nhung`. Khi khởi động, ứng dụng tạo embedding còn thiếu rồi đọc vector đã lưu để tái sử dụng.
 
 ### Giao diện và chức năng hệ thống
-Hệ thống được xây dựng bằng Streamlit, cung cấp giao diện trực quan để người dùng thực hiện kiểm tra mức độ tương đồng giữa văn bản đầu vào và kho dữ liệu tham chiếu.
-
-Các chức năng giao diện chính bao gồm:
-
-Nộp văn bản kiểm tra: Cho phép người dùng nhập nội dung văn bản cần kiểm tra thông qua giao diện ứng dụng.
-
-Hiển thị kết quả so sánh: Trình bày kết quả đánh giá dựa trên phương pháp TF-IDF và Sentence-BERT, hỗ trợ người dùng quan sát và đối chiếu điểm tương đồng từ vựng và ngữ nghĩa.
-
-Thông tin đoạn văn bản tương đồng: Hiển thị các đoạn văn bản đầu vào có mức độ tương đồng với nội dung trong kho dữ liệu tham chiếu, giúp người dùng xác định những vị trí cần xem xét.
-
-Tra cứu lịch sử kiểm tra: Cung cấp giao diện xem lại các lần kiểm tra đã thực hiện và kết quả tương ứng.
-
-Điều hướng giữa các chức năng: Tổ chức giao diện thành các trang chức năng riêng biệt, giúp quá trình nộp văn bản, xem kết quả và tra cứu lịch sử thuận tiện hơn.
-
-Giao diện kết quả được tổ chức để hiển thị đồng thời kết quả từ TF-IDF và Sentence-BERT, hỗ trợ so sánh hai phương pháp trên cùng một văn bản đầu vào. Việc hiển thị điểm tương đồng nhằm cung cấp thông tin tham khảo, không được xem là xác suất hoặc kết luận khẳng định văn bản đạo văn.
+- **Người dùng:** Dán văn bản hoặc nộp tệp TXT/DOCX, xem câu cần đối chiếu và nguồn tham chiếu, tải báo cáo PDF, tìm và xóa lượt kiểm tra của mình. Có thể tải lại PDF trực tiếp từ Lịch sử.
+- **Quản trị viên:** Quản lý kho tham chiếu, đồng bộ embedding và xem phần Phương pháp & đánh giá.
 
 ### Kiểm thử giao diện
 
-Sử dụng Streamlit AppTest để kiểm tra hoạt động của giao diện và xác nhận các thành phần kết quả từ TF-IDF, Sentence-BERT được hiển thị trong cùng luồng kiểm tra.
+AppTest kiểm tra điều hướng theo vai trò và luồng nộp, xem, tra cứu và xóa lượt kiểm tra. Kịch bản Edge trong `scripts/e2e_week13.py` xác minh luồng thực với Sentence-BERT và tải báo cáo PDF.
 
 ## Cài đặt và chạy
 
@@ -74,6 +61,8 @@ streamlit run app.py
 ### Tài khoản người dùng
 
 Người dùng có thể đăng ký trực tiếp ở màn hình **Đăng ký**. Tài khoản mới có vai trò `user`; mật khẩu được băm trước khi lưu. Sau khi đăng nhập, mỗi tài khoản chỉ xem được lịch sử kiểm tra của mình.
+
+Tải lại trang trong cùng trình duyệt sẽ giữ phiên đăng nhập tối đa 8 giờ khi máy chủ vẫn chạy. Phiên dùng cookie qua HTTPS và được xác minh trong tiến trình Streamlit. Đăng xuất thu hồi phiên hiện tại. Đổi mật khẩu thu hồi các phiên đang mở của tài khoản. Sau khi máy chủ khởi động lại, người dùng đăng nhập lại.
 
 Để tạo tài khoản admin đầu tiên (tài khoản này cũng có quyền quản lý kho), chạy lệnh sau trong thư mục dự án:
 
@@ -97,7 +86,7 @@ Chạy các test cho matcher semantic và lưu trữ SQLite:
 pytest tests/test_semantic_matching.py tests/test_semantic_storage.py
 ```
 
-Test hiện bao gồm embedding, chuẩn hóa vector, xếp hạng/Top-K, đầu vào rỗng hoặc không hợp lệ và vòng lưu-đọc embedding SQLite. Luồng giao diện Streamlit cũng đã được chạy bằng AppTest với kết quả TF-IDF và Sentence-BERT cùng hiển thị.
+Test hiện bao gồm embedding, chuẩn hóa vector, xếp hạng/Top-K, đầu vào rỗng hoặc không hợp lệ và vòng lưu-đọc embedding SQLite. Luồng giao diện Streamlit cũng đã được chạy bằng AppTest với kết quả tổng hợp và chi tiết nguồn tham chiếu.
 
 ## Đánh giá
 

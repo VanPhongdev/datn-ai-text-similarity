@@ -7,6 +7,7 @@ import re
 import secrets
 
 from . import user_repository as repo
+from .browser_sessions import revoke_user_sessions
 from .access_service import require_standard_user
 
 
@@ -120,4 +121,5 @@ def change_password(user_id: int, old_password: str, new_password: str, confirma
     if new_password != confirmation:
         raise UserInputError("Mật khẩu xác nhận chưa khớp.")
     repo.update_password(user_id, hash_password(new_password))
+    revoke_user_sessions(user_id)
 

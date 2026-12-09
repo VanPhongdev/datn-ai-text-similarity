@@ -1,8 +1,8 @@
 
 from functools import lru_cache
+from threading import Lock
 
 import numpy as np
-from sentence_transformers import SentenceTransformer
 
 from plagiarism_checker.preprocessing import normalize_text
 
@@ -18,6 +18,7 @@ MODEL_NAME = (
 MODEL_REVISION = "e8f8c211226b894fcb81acc59f3b34ba3efd5f42"
 
 EMBEDDING_DIMENSION = 384
+_model_load_lock = Lock()
 
 
 class SemanticModelLoadError(RuntimeError):
@@ -107,7 +108,9 @@ class SentenceBertMatcher:
     """
 
     def __init__(self):
-        self.model = load_semantic_model()
+        # A warehouse operation can start while the app warms the corpus.
+        with _model_load_lock:
+            self.model = load_semantic_model()
         self.reference_embeddings = None
         self.valid_indices = []
         self.is_fitted = False

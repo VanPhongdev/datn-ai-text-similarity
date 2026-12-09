@@ -6,23 +6,22 @@ from plagiarism_checker.history_service import list_personal_check_history
 from plagiarism_checker.user_service import UserInputError, change_password, update_profile
 from views.auth_ui import logout, require_login
 from views.ui_shared import (
-    get_system_resources,
     navigate_to,
     render_page_header,
-    render_sidebar_summary,
 )
 
 
 def render_profile_page() -> None:
     user = require_login()
-    resources = get_system_resources()
-    render_sidebar_summary(resources, active_key="profile")
+    notice = st.session_state.pop("profile_update_notice", None)
 
     render_page_header(
         "Hồ sơ tài khoản",
         "Quản lý thông tin cá nhân, cập nhật mật khẩu và theo dõi thống kê hoạt động kiểm tra của bạn.",
         eyebrow="Tài khoản · Hồ sơ & Bảo mật",
     )
+    if notice:
+        st.success(notice)
 
     my_checks = []
     if user.get("vai_tro") == "user":
@@ -69,7 +68,7 @@ def render_profile_page() -> None:
             email = st.text_input("Email", value=user["email"] or "")
             st.text_input("Trạng thái", value="Đang hoạt động" if user["trang_thai"] == "active" else "Vô hiệu hóa", disabled=True)
             st.text_input("Ngày tạo tài khoản", value=str(user["ngay_tao"]), disabled=True)
-            submitted = st.form_submit_button("Lưu thông tin", type="primary", width="stretch")
+            submitted = st.form_submit_button("Lưu thông tin", icon=":material/save:", type="primary", width="stretch")
 
         if submitted:
             try:
@@ -79,7 +78,7 @@ def render_profile_page() -> None:
             else:
                 updated.pop("mat_khau_bam", None)
                 st.session_state["authenticated_user"] = updated
-                st.success("Đã cập nhật thông tin tài khoản.")
+                st.session_state["profile_update_notice"] = "Đã cập nhật thông tin tài khoản."
                 st.rerun()
 
     with right_col:
@@ -88,7 +87,7 @@ def render_profile_page() -> None:
             old_password = st.text_input("Mật khẩu hiện tại", type="password")
             new_password = st.text_input("Mật khẩu mới", type="password", help="Ít nhất 10 ký tự.")
             confirmation = st.text_input("Xác nhận mật khẩu mới", type="password")
-            password_submitted = st.form_submit_button("Đổi mật khẩu", type="primary", width="stretch")
+            password_submitted = st.form_submit_button("Đổi mật khẩu", icon=":material/lock:", type="primary", width="stretch")
 
         if password_submitted:
             try:
@@ -102,7 +101,7 @@ def render_profile_page() -> None:
         with st.container(border=True):
             st.markdown("**Phiên làm việc**")
             st.caption("Bạn có thể đăng xuất để chuyển đổi sang tài khoản khác.")
-            if st.button("Đăng xuất khỏi hệ thống", key="profile_logout_btn", width="stretch"):
+            if st.button("Đăng xuất khỏi hệ thống", icon=":material/logout:", key="profile_logout_btn", width="stretch"):
                 logout()
 
     if user.get("vai_tro") == "admin":
@@ -113,7 +112,7 @@ def render_profile_page() -> None:
                 st.markdown("**Khu vực Quản lý kho tài liệu tham chiếu**")
                 st.caption("Thêm tài liệu tham chiếu, tạo phiên bản mới và kích hoạt/ngừng sử dụng tài liệu trong kho so khớp.")
             with c2:
-                if st.button("Mở Quản lý kho", type="primary", width="stretch"):
+                if st.button("Mở Quản lý kho", icon=":material/folder_open:", type="primary", width="stretch"):
                     navigate_to("warehouse")
 
     if user.get("vai_tro") == "admin":
@@ -124,7 +123,7 @@ def render_profile_page() -> None:
                 st.markdown("**Khu vực Quản trị viên**")
                 st.caption("Quản lý danh sách người dùng, phân quyền vai trò và giám sát toàn bộ lượt kiểm tra trong hệ thống.")
             with c2:
-                if st.button("Mở Dashboard Admin", type="primary", width="stretch"):
+                if st.button("Mở Dashboard Admin", icon=":material/shield:", type="primary", width="stretch"):
                     navigate_to("admin")
 
 

@@ -11,21 +11,18 @@ from plagiarism_checker.reference_service import (
     list_reference_documents,
 )
 from plagiarism_checker.semantic_matching import MODEL_NAME
+from views.analysis_charts import admin_activity_chart, show_figure
 from views.auth_ui import require_admin
 from views.ui_shared import (
     STATUS_LABELS,
     format_source,
-    get_system_resources,
     navigate_to,
     render_page_header,
-    render_sidebar_summary,
 )
 
 
 def render_admin_dashboard_page() -> None:
     admin_user = require_admin()
-    resources = get_system_resources()
-    render_sidebar_summary(resources, active_key="admin")
 
     render_page_header(
         "Dashboard Quản trị viên",
@@ -33,6 +30,10 @@ def render_admin_dashboard_page() -> None:
         "và giám sát nhật ký kiểm tra toàn hệ thống.",
         eyebrow="Admin Console · Quản trị & Vận hành",
     )
+
+    notice = st.session_state.pop("admin_account_notice", None)
+    if notice:
+        st.success(notice)
 
     stats = user_repository.get_admin_system_stats()
     wh_stats = get_warehouse_overview_stats(admin_user["ma_nguoi_dung"])
@@ -58,10 +59,10 @@ def render_admin_dashboard_page() -> None:
     st.write("")
 
     tab_overview, tab_users, tab_checks = st.tabs([
-        "Tổng quan & Hoạt động",
-        "Quản lý tài khoản & Phân quyền",
-        "Giám sát & Thống kê kiểm tra",
-    ])
+        ":material/dashboard: Tổng quan & Hoạt động",
+        ":material/manage_accounts: Quản lý tài khoản & Phân quyền",
+        ":material/bar_chart: Giám sát & Thống kê kiểm tra",
+    ], key="admin_dashboard_tabs", on_change="rerun")
 
     with tab_overview:
         left_col, right_col = st.columns(2, gap="large")
@@ -167,15 +168,16 @@ def render_admin_dashboard_page() -> None:
             st.subheader("Thao tác quản trị tài khoản")
             with st.container(border=True):
                 options = {
-                    f"#{u['ma_nguoi_dung']} · {u['ten_dang_nhap']} ({u['vai_tro']} · {u['trang_thai']})": u
+                    u["ma_nguoi_dung"]: u
                     for u in users
                 }
-                selected_label = st.selectbox(
+                selected_id = st.selectbox(
                     "Chọn tài khoản để thay đổi quyền hoặc trạng thái",
-                    options=list(options.keys()),
+                    options=list(options),
+                    format_func=lambda uid: f"#{uid} · {options[uid]['ten_dang_nhap']}",
                     key="admin_selected_user",
                 )
-                target = options[selected_label]
+                target = options[selected_id]
                 is_self = target["ma_nguoi_dung"] == admin_user["ma_nguoi_dung"]
 
                 act1, act2 = st.columns(2)
@@ -186,6 +188,7 @@ def render_admin_dashboard_page() -> None:
                     )
                     if st.button(
                         status_btn_label,
+                        icon=":material/block:" if next_status == "disabled" else ":material/check_circle:",
                         key="admin_toggle_status_btn",
                         disabled=is_self and next_status == "disabled",
                         width="stretch",
@@ -199,7 +202,7 @@ def render_admin_dashboard_page() -> None:
                         except user_repository.UserRepositoryError as error:
                             st.error(str(error))
                         else:
-                            st.success("Đã cập nhật trạng thái tài khoản.")
+                            st.session_state["admin_account_notice"] = "Đã cập nhật trạng thái tài khoản."
                             st.rerun()
 
                 with act2:
@@ -218,6 +221,7 @@ def render_admin_dashboard_page() -> None:
                     )
                     if st.button(
                         "Cập nhật vai trò",
+                        icon=":material/manage_accounts:",
                         key="admin_update_role_btn",
                         disabled=(chosen_role == target["vai_tro"]) or (is_self and chosen_role != "admin"),
                         width="stretch",
@@ -231,7 +235,7 @@ def render_admin_dashboard_page() -> None:
                         except user_repository.UserRepositoryError as error:
                             st.error(str(error))
                         else:
-                            st.success("Đã cập nhật vai trò tài khoản.")
+                            st.session_state["admin_account_notice"] = "Đã cập nhật vai trò tài khoản."
                             st.rerun()
 
     with tab_checks:
@@ -265,6 +269,13 @@ def render_admin_dashboard_page() -> None:
         if not recent_checks:
             st.info("Không có lượt kiểm tra nào phù hợp với điều kiện lọc.")
         else:
+            with st.container(border=True):
+                st.markdown("**Lượt kiểm tra theo ngày**")
+                show_figure(
+                    admin_activity_chart(recent_checks), "admin_check_activity",
+                    "Biểu đồ cột số lượt kiểm tra mỗi ngày, chia theo trạng thái xử lý.",
+                )
+                st.caption("Tính trên tối đa 200 lượt gần nhất phù hợp với bộ lọc bên trên.")
             checks_df = pd.DataFrame([
                 {
                     "Mã": c["ma_lan_kiem_tra"],

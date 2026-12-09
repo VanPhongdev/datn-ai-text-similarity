@@ -5,13 +5,10 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from views.ui_shared import (
-    get_system_resources,
-    navigate_to,
-    render_page_header,
-    render_sidebar_summary,
-)
-from views.auth_ui import require_login
+from views.analysis_charts import benchmark_chart, show_figure
+
+from views.auth_ui import require_admin
+from views.ui_shared import render_page_header
 
 ROOT = Path(__file__).resolve().parents[1]
 EXP_DIR = ROOT / "data" / "experimental"
@@ -28,9 +25,7 @@ def _load_csv_if_exists(filename: str) -> pd.DataFrame | None:
 
 
 def render_methodology_page() -> None:
-    require_login()
-    resources = get_system_resources()
-    render_sidebar_summary(resources, active_key="methodology")
+    require_admin()
 
     render_page_header(
         "Phương pháp & đánh giá thực nghiệm",
@@ -40,9 +35,9 @@ def render_methodology_page() -> None:
     )
 
     tab_method, tab_thresh, tab_bench = st.tabs([
-        "Kiến trúc & công thức",
-        "Khảo sát ngưỡng (Threshold)",
-        "Đánh giá trên ViePAWS & tập độc lập",
+        ":material/account_tree: Kiến trúc & công thức",
+        ":material/tune: Khảo sát ngưỡng (Threshold)",
+        ":material/bar_chart: Đánh giá trên ViePAWS & tập độc lập",
     ])
 
     with tab_method:
@@ -148,10 +143,9 @@ def render_methodology_page() -> None:
                 "f1_score": "F1-Score (%)",
             })
 
-            chart_df = display_df.set_index("Ngưỡng")[
-                ["Accuracy (%)", "Precision (%)", "Recall (%)", "F1-Score (%)"]
-            ]
-            st.line_chart(chart_df)
+            metrics = ["Accuracy (%)", "Precision (%)", "Recall (%)", "F1-Score (%)"]
+            show_figure(benchmark_chart(display_df, "Ngưỡng", metrics), "method_thresholds",
+                        "Các chỉ số đánh giá thay đổi theo ngưỡng đánh dấu.")
             st.dataframe(display_df, width="stretch", hide_index=True)
 
     with tab_bench:
@@ -177,8 +171,9 @@ def render_methodology_page() -> None:
             })
             st.dataframe(vp_view, width="stretch", hide_index=True)
 
-            bar_df = vp_view.set_index("Mô hình")[["Accuracy (%)", "Precision (%)", "Recall (%)", "F1-Score (%)"]]
-            st.bar_chart(bar_df)
+            metrics = ["Accuracy (%)", "Precision (%)", "Recall (%)", "F1-Score (%)"]
+            show_figure(benchmark_chart(vp_view, "Mô hình", metrics, bars=True), "method_viepaws",
+                        "So sánh các chỉ số đánh giá trên ViePAWS theo mô hình.")
 
         st.subheader("Kết quả trên tập kiểm thử độc lập")
         indep_df = _load_csv_if_exists("independent_test_results.csv")
@@ -197,11 +192,6 @@ def render_methodology_page() -> None:
             st.dataframe(ind_view, width="stretch", hide_index=True)
         else:
             st.info("Không tìm thấy tệp dữ liệu `data/experimental/independent_test_results.csv`.")
-
-        st.write("")
-        if st.button("Thử nghiệm kiểm tra văn bản ngay", type="primary"):
-            navigate_to("submit")
-
 
 if __name__ == "__main__":
     render_methodology_page()

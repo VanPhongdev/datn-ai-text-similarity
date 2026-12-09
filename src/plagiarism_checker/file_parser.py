@@ -1,5 +1,6 @@
 """Đọc nội dung văn bản từ tệp tải lên (.txt, .docx)."""
 
+from codecs import BOM_UTF16_BE, BOM_UTF16_LE
 from io import BytesIO
 from pathlib import Path
 
@@ -10,11 +11,17 @@ SUPPORTED_EXTENSIONS = (".txt", ".docx")
 
 
 def _decode_text_bytes(file_bytes: bytes) -> str:
-    for encoding in ("utf-8-sig", "utf-16", "cp1258", "latin-1"):
+    encodings = ("utf-8-sig", "cp1258", "latin-1")
+    if file_bytes.startswith((BOM_UTF16_LE, BOM_UTF16_BE)):
+        encodings = ("utf-16",)
+    for encoding in encodings:
         try:
-            return file_bytes.decode(encoding)
+            text = file_bytes.decode(encoding)
         except UnicodeDecodeError:
             continue
+        if any(ord(char) < 32 and char not in "\t\r\n\f" for char in text):
+            raise ValueError("Tệp TXT chứa ký tự điều khiển không hợp lệ.")
+        return text
     raise ValueError("Không thể giải mã nội dung tệp văn bản.")
 
 

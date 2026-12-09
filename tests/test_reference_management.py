@@ -3,6 +3,7 @@ from uuid import uuid4
 
 import numpy as np
 import pytest
+from datetime import date
 
 from plagiarism_checker import database
 from plagiarism_checker.database import managed_connection
@@ -17,9 +18,15 @@ from plagiarism_checker.reference_service import (
     create_reference_document,
     deactivate_reference_document,
     get_reference_document_detail,
+    get_warehouse_chart_data,
     get_warehouse_overview_stats,
+    import_reference_batch,
+    list_pending_embeddings,
+    list_warehouse_versions,
     list_reference_documents,
+    prepare_reference_import,
     set_document_active_status,
+    sync_pending_embeddings,
 )
 from plagiarism_checker.check_service import build_reference_catalog
 from plagiarism_checker.semantic_indexing import sync_reference_corpus
@@ -83,6 +90,82 @@ def test_add_rejects_empty_duplicate_and_non_admin(warehouse_db, monkeypatch):
     add_reference_document("Unique", "Content", warehouse_db["admin"], embedder=_FakeEmbedder())
     with pytest.raises(Exception, match="cùng tiêu đề"):
         add_reference_document("unique", "Other content", warehouse_db["admin"], embedder=_FakeEmbedder())
+
+
+def test_warehouse_charts_count_current_source_and_coverage(warehouse_db):
+    admin = warehouse_db["admin"]
+    with pytest.raises(ReferencePermissionError):
+        get_warehouse_chart_data(warehouse_db["normal"])
+    assert get_warehouse_chart_data(admin) == {"sources": [], "timeline": [], "required": 0, "ready": 0}
+
+    created = add_reference_document("Chart source", "Initial content.", admin, embedder=_FakeEmbedder())
+    create_reference_version(created["ma_tai_lieu"], "A newer version of this document.", admin,
+                             source_type="upload", embedder=_FakeEmbedder())
+    data = get_warehouse_chart_data(admin)
+    assert data["sources"] == [("upload", 1)]
+    assert sum(added for _, added, _ in data["timeline"]) == 1
+    assert sum(updated for _, _, updated in data["timeline"]) == 1
+    assert data["required"] == data["ready"] == 1
+
+    deactivate_reference_document(created["ma_tai_lieu"], admin)
+    data = get_warehouse_chart_data(admin)
+    assert data["sources"] == [("upload", 1)]
+    assert data["required"] == data["ready"] == 0
+
+
+def test_batch_import_skips_invalid_and_duplicate_files(warehouse_db):
+    admin = warehouse_db["admin"]
+    files = [
+        ("valid.txt", "Văn bản mới".encode()),
+        ("duplicate.txt", "Văn bản   mới".encode()),
+        ("invalid.docx", b"invalid office document"),
+        ("second.txt", b"Second source"),
+    ]
+    rows = prepare_reference_import(files, admin)
+    assert [r["status"] for r in rows] == ["Sẵn sàng", "Trùng nội dung", "Không hợp lệ", "Sẵn sàng"]
+    with pytest.raises(ReferencePermissionError):
+        import_reference_batch(rows, warehouse_db["normal"], embedder=_FakeEmbedder())
+    results = import_reference_batch(rows, admin, embedder=_FakeEmbedder())
+    assert [r["status"] for r in results] == ["Đã nhập", "Trùng nội dung", "Không hợp lệ", "Đã nhập"]
+    retry = import_reference_batch(rows, admin, embedder=_FakeEmbedder())
+    assert [r["status"] for r in retry] == ["Trùng nội dung", "Trùng nội dung", "Không hợp lệ", "Trùng nội dung"]
+    assert len(list_reference_documents(admin)) == 2
+    assert len(list_warehouse_versions(admin, source="upload", creator="admin_ref")) == 2
+    assert not list_warehouse_versions(admin, source="csv")
+    assert not list_warehouse_versions(admin, end_date=date(2000, 1, 1))
+
+
+def test_manual_sync_retries_only_failed_current_segments(warehouse_db):
+    admin = warehouse_db["admin"]
+    sync_reference_corpus([
+        {"pair_id": "SYNC1", "reference_text": "First source"},
+        {"pair_id": "SYNC2", "reference_text": "Second source"},
+    ])
+    pending = list_pending_embeddings(admin)
+    ids = {row["ma_doan"] for row in pending}
+    failed_id = pending[1]["ma_doan"]
+
+    class PartialEmbedder(_FakeEmbedder):
+        def encode(self, texts):
+            if texts == ["Second source"]:
+                raise RuntimeError("Temporary model error")
+            return super().encode(texts)
+
+    with pytest.raises(ReferencePermissionError):
+        sync_pending_embeddings(warehouse_db["normal"], ids, embedder=_FakeEmbedder())
+    results = sync_pending_embeddings(admin, ids, embedder=PartialEmbedder())
+    assert [r["status"] for r in results] == ["Đã đồng bộ", "Lỗi đồng bộ"]
+    assert [r["ma_doan"] for r in list_pending_embeddings(admin)] == [failed_id]
+    retry = sync_pending_embeddings(admin, ids, embedder=_FakeEmbedder())
+    assert [r["ma_doan"] for r in retry] == [failed_id]
+    assert not list_pending_embeddings(admin)
+    assert len(get_reference_catalog()) == 2
+    with managed_connection() as con:
+        con.execute("UPDATE vector_nhung SET so_chieu = 128 WHERE ma_doan = ?", (failed_id,))
+    document = get_reference_document_detail(pending[1]["ma_tai_lieu"], admin)
+    assert document["current_segments"][0]["has_vector"] is False
+    assert sync_pending_embeddings(admin, ids, embedder=_FakeEmbedder())[0]["ma_doan"] == failed_id
+    assert not list_pending_embeddings(admin)
 
 
 def test_versions_are_append_only_latest_is_used_and_details_are_returned(warehouse_db, monkeypatch):

@@ -1,8 +1,52 @@
 """Shared session checks and Modern Academic Editorial auth layout."""
 
+from datetime import datetime, timedelta, timezone
+from secrets import token_hex
+
 import streamlit as st
 
+from plagiarism_checker import browser_sessions
 from plagiarism_checker.user_repository import get_user_by_id
+
+
+COOKIE_NAME = "text_similarity_session"
+
+
+def sync_browser_session() -> None:
+    """Read the cookie before constructing routes and send pending cookie changes."""
+    state = st.session_state
+    if not state.get("_browser_session_checked"):
+        state["_browser_session_checked"] = True
+        token = st.context.cookies.get(COOKIE_NAME)
+        if isinstance(token, str) and browser_sessions.get_session_user(token) is not None:
+            state["_browser_session_token"] = token
+
+    pending = state.get("_browser_session_cookie")
+    if pending is not None:
+        # Keep this command mounted across reruns until the browser acknowledges it.
+        from extra_streamlit_components.CookieManager import _component_func
+
+        token, command_id = pending
+        max_age = browser_sessions.SESSION_SECONDS if token else 0
+        acknowledged = _component_func(
+            method="set", cookie=COOKIE_NAME, value=token,
+            options={
+                "path": "/", "secure": True, "sameSite": "lax", "maxAge": max_age,
+                "expires": (datetime.now(timezone.utc) + timedelta(seconds=max_age)).isoformat(),
+            },
+            key=f"browser_session_cookie_{command_id}", default=False,
+        )
+        if acknowledged:
+            state.pop("_browser_session_cookie", None)
+
+
+def start_browser_session(user: dict) -> None:
+    token = browser_sessions.issue_session(user["ma_nguoi_dung"])
+    st.session_state["_browser_session_token"] = token
+    st.session_state["_browser_session_cookie"] = (token, token_hex(8))
+    st.session_state["authenticated_user_id"] = user["ma_nguoi_dung"]
+    st.session_state.pop("active_check_result", None)
+    st.session_state.pop("selected_check_id", None)
 
 
 def inject_auth_layout():
@@ -51,16 +95,15 @@ def inject_auth_layout():
 
 
 def current_user():
-    user_id = st.session_state.get("authenticated_user_id")
-    if user_id is None:
-        return None
-    user = get_user_by_id(int(user_id))
+    token = st.session_state.get("_browser_session_token")
+    user_id = browser_sessions.get_session_user(token) if token else st.session_state.get("authenticated_user_id")
+    user = get_user_by_id(int(user_id)) if user_id is not None else None
     if not user or user["trang_thai"] != "active":
-        for key in list(st.session_state.keys()):
-            if key != "_nav_pages":
-                del st.session_state[key]
+        if token or user_id is not None:
+            _clear_auth_session()
         return None
     user.pop("mat_khau_bam", None)
+    st.session_state["authenticated_user_id"] = user["ma_nguoi_dung"]
     st.session_state["authenticated_user"] = user
     return user
 
@@ -80,7 +123,7 @@ def require_admin():
     if user.get("vai_tro") != "admin":
         st.error("Tài khoản của bạn không có quyền quản trị viên để truy cập Dashboard Admin.")
         pages = st.session_state.get("_nav_pages", {})
-        if "home" in pages and st.button("Quay về Trang chủ", type="primary"):
+        if "home" in pages and st.button("Quay về Trang chủ", icon=":material/home:", type="primary"):
             st.switch_page(pages["home"])
         st.stop()
     return user
@@ -99,7 +142,7 @@ def require_standard_user_account():
     except UserFeaturePermissionError as error:
         st.error(str(error))
         pages = st.session_state.get("_nav_pages", {})
-        if "admin" in pages and st.button("Đi tới Dashboard Admin", type="primary"):
+        if "admin" in pages and st.button("Đi tới Dashboard Admin", icon=":material/shield:", type="primary"):
             st.switch_page(pages["admin"])
         st.stop()
     return user
@@ -110,9 +153,19 @@ def require_warehouse_manager():
     return require_admin()
 
 
-def logout():
+def _clear_auth_session() -> None:
+    token = st.session_state.get("_browser_session_token")
+    if token:
+        browser_sessions.revoke_session(token)
     keep = {"_nav_pages"}
     for key in list(st.session_state.keys()):
         if key not in keep:
             del st.session_state[key]
+    st.session_state["_browser_session_checked"] = True
+    if token:
+        st.session_state["_browser_session_cookie"] = ("", token_hex(8))
+
+
+def logout():
+    _clear_auth_session()
     st.rerun()
