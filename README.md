@@ -38,12 +38,12 @@ Các điểm và tỷ lệ trên hỗ trợ rà soát mức độ tương đồn
 Các tham chiếu trong `data/experimental/text_pairs.csv` được đồng bộ vào SQLite dưới dạng phiên bản tài liệu và đoạn tham chiếu. Embedding float32 được lưu trong bảng `vector_nhung`. Khi khởi động, ứng dụng tạo embedding còn thiếu rồi đọc vector đã lưu để tái sử dụng.
 
 ### Giao diện và chức năng hệ thống
-- **Người dùng:** Dán văn bản hoặc nộp tệp TXT/DOCX, xem câu cần đối chiếu và nguồn tham chiếu, tải báo cáo PDF, tìm và xóa lượt kiểm tra của mình. Có thể tải lại PDF trực tiếp từ Lịch sử.
+- **Người dùng:** Dán văn bản hoặc nộp tệp TXT/DOCX, xem câu cần đối chiếu và nguồn tham chiếu, tải báo cáo HTML hoặc Markdown và xuất bảng câu CSV. Có thể mở lại báo cáo, tìm và xóa lượt kiểm tra từ Lịch sử.
 - **Quản trị viên:** Quản lý kho tham chiếu, đồng bộ embedding và xem phần Phương pháp & đánh giá.
 
 ### Kiểm thử giao diện
 
-AppTest kiểm tra điều hướng theo vai trò và luồng nộp, xem, tra cứu và xóa lượt kiểm tra. Kịch bản Edge trong `scripts/e2e_week13.py` xác minh luồng thực với Sentence-BERT và tải báo cáo PDF.
+AppTest kiểm tra điều hướng theo vai trò và luồng nộp, xem, tra cứu và xóa lượt kiểm tra.
 
 ## Cài đặt và chạy
 
@@ -64,7 +64,7 @@ Người dùng có thể đăng ký trực tiếp ở màn hình **Đăng ký**.
 
 Tải lại trang trong cùng trình duyệt sẽ giữ phiên đăng nhập tối đa 8 giờ khi máy chủ vẫn chạy. Phiên dùng cookie qua HTTPS và được xác minh trong tiến trình Streamlit. Đăng xuất thu hồi phiên hiện tại. Đổi mật khẩu thu hồi các phiên đang mở của tài khoản. Sau khi máy chủ khởi động lại, người dùng đăng nhập lại.
 
-Để tạo tài khoản admin đầu tiên (tài khoản này cũng có quyền quản lý kho), chạy lệnh sau trong thư mục dự án:
+Nếu chưa mở ứng dụng sau khi clone, chạy `python scripts/init_db.py` để khởi tạo SQLite. Để tạo tài khoản admin đầu tiên có quyền quản lý kho, chạy lệnh sau trong thư mục dự án:
 
 ```bash
 python scripts/bootstrap_admin.py
@@ -98,7 +98,7 @@ Kết quả TF-IDF 80/20 trước đó được lưu tại `data/experimental/in
 
 ### Benchmark ViePAWS
 
-Script `scripts/evaluate_viepaws.py` đánh giá nhận diện paraphrase trên benchmark tiếng Việt ViePAWS. Script chọn ngưỡng trên split dev (1.106 cặp) và báo cáo trên split test độc lập (1.096 cặp). Nếu chưa có dữ liệu trong `storage/benchmark_cache/`, script tải các split dev/test từ [ViePAWS trên Hugging Face](https://huggingface.co/datasets/ngwgsang/ViePAWS). Kết quả được ghi vào `data/experimental/viepaws_results.csv`.
+Đợt đánh giá nhận diện paraphrase trên ViePAWS chọn ngưỡng trên tập dev (1.106 cặp) và đo kết quả trên tập test độc lập (1.096 cặp). Kết quả đã lưu trong `data/experimental/viepaws_results.csv`.
 
 | Phương pháp | Trọng số TF-IDF | Accuracy | Precision | Recall | F1 |
 |---|---:|---:|---:|---:|---:|

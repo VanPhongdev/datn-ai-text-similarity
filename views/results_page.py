@@ -35,7 +35,7 @@ def _severity_label(severity: str, flagged: int) -> str:
     return "Nghi ngờ trung bình"
 
 
-def _load_active_result(metadata_by_key: dict, user_id: int) -> dict | None:
+def _load_active_result(user_id: int) -> dict | None:
     selected_id = st.session_state.get("selected_check_id")
     cached_result = st.session_state.get("active_check_result")
 
@@ -53,7 +53,7 @@ def _load_active_result(metadata_by_key: dict, user_id: int) -> dict | None:
         st.session_state["selected_check_id"] = selected_id
 
     detail = get_personal_check_detail(
-        selected_id, user_id=user_id, metadata_by_key=metadata_by_key
+        selected_id, user_id=user_id, metadata_by_key=get_history_metadata()
     )
     if detail is not None:
         st.session_state["active_check_result"] = detail
@@ -107,7 +107,7 @@ def render_results_page() -> None:
     )
 
     try:
-        result = _load_active_result(get_history_metadata(), user["ma_nguoi_dung"])
+        result = _load_active_result(user["ma_nguoi_dung"])
     except Exception:
         st.error("Không thể đọc chi tiết lịch sử kiểm tra. Vui lòng thử lại.")
         return

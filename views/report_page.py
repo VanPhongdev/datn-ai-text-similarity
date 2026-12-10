@@ -17,6 +17,7 @@ from views.ui_shared import (
     get_history_metadata,
     navigate_to,
     render_page_header,
+    select_saved_check,
 )
 from views.auth_ui import require_standard_user_account
 
@@ -210,8 +211,7 @@ def render_report_page() -> None:
     )
 
     if chosen_id != st.session_state.get("selected_check_id"):
-        st.session_state["selected_check_id"] = chosen_id
-        st.session_state.pop("active_check_result", None)
+        select_saved_check(chosen_id)
 
     try:
         detail = get_personal_check_detail(

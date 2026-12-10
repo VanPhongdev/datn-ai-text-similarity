@@ -1,6 +1,13 @@
 """Kết hợp điểm so khớp từ vựng và ngữ nghĩa."""
 
 
+def classify_sentence_severity(score: float, flag_threshold: float) -> str:
+    if score < flag_threshold:
+        return "low"
+    high_cutoff = max(flag_threshold + 0.25, 0.75)
+    return "high" if score >= high_cutoff else "medium"
+
+
 def combine_similarity_results(
     lexical_results: list[dict],
     semantic_results: list[dict],

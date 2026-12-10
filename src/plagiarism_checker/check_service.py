@@ -6,8 +6,8 @@ from datetime import datetime
 
 from .history_repository import save_check_result
 from .access_service import require_standard_user
-from .hybrid_matching import combine_similarity_results
-from .preprocessing import preprocess_text, split_sentences_with_spans
+from .hybrid_matching import classify_sentence_severity, combine_similarity_results
+from .preprocessing import build_sentence_spans, preprocess_text
 from .semantic_matching import MODEL_NAME, MODEL_REVISION
 
 
@@ -18,13 +18,6 @@ DEFAULT_TOP_K = 5
 
 class CheckResultPersistenceError(RuntimeError):
     """Raised when analysis succeeded but saving its history failed."""
-
-
-def _classify_severity(score: float, flag_threshold: float) -> str:
-    if score < flag_threshold:
-        return "low"
-    high_cutoff = max(flag_threshold + 0.25, 0.75)
-    return "high" if score >= high_cutoff else "medium"
 
 
 def build_corpus_fingerprint(reference_catalog: list[dict]) -> tuple[str, int]:
@@ -146,7 +139,7 @@ def run_plagiarism_check(
     if not normalized_text:
         raise ValueError("Văn bản đầu vào đang trống sau khi chuẩn hóa.")
 
-    spans = split_sentences_with_spans(normalized_text)
+    spans = build_sentence_spans(preprocessing)
     if not spans:
         raise ValueError("Không thể tách câu hợp lệ từ văn bản đầu vào.")
 
@@ -259,7 +252,7 @@ def run_plagiarism_check(
             "similarity_percentage": round(best_combined * 100, 2),
             "ma_doan_tham_chieu_tot_nhat": best_ref_seg_id,
             "dang_chu_y": seg_flagged,
-            "severity": _classify_severity(best_combined, flag_threshold),
+            "severity": classify_sentence_severity(best_combined, flag_threshold),
             "matches": enriched_matches,
         })
 

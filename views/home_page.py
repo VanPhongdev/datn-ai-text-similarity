@@ -9,6 +9,7 @@ from views.ui_shared import (
     format_source,
     navigate_to,
     render_page_header,
+    select_saved_check,
     warm_system_resources,
 )
 
@@ -76,8 +77,7 @@ def render_home_page() -> None:
                 )
             with col_action:
                 if st.button("Xem kết quả", icon=":material/bar_chart:", key=f"home_open_{check_id}", width="stretch"):
-                    st.session_state["selected_check_id"] = check_id
-                    st.session_state.pop("active_check_result", None)
+                    select_saved_check(check_id)
                     navigate_to("results")
 
 

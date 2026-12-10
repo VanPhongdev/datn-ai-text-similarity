@@ -4,6 +4,7 @@ import json
 from datetime import datetime
 
 from .database import initialize_schema, managed_connection
+from .hybrid_matching import classify_sentence_severity
 from .preprocessing import preprocess_text
 
 
@@ -40,13 +41,6 @@ def _format_pair_id(reference_key: str) -> str:
     if reference_key.startswith("manual:"):
         return reference_key[len("manual:"):]
     return reference_key
-
-
-def _classify_severity(score: float, flag_threshold: float) -> str:
-    if score < flag_threshold:
-        return "low"
-    high_cutoff = max(flag_threshold + 0.25, 0.75)
-    return "high" if score >= high_cutoff else "medium"
 
 
 def save_check_result(result: dict, user_id: int | None = None, *, comparisons=None) -> int:
@@ -510,7 +504,6 @@ def get_check_detail(
                 dtd.diem_tong_hop,
                 dtd.dang_chu_y,
                 dt.noi_dung_goc,
-                dt.noi_dung_chuan_hoa,
                 pbt.ma_phien_ban_tai_lieu,
                 tlt.tieu_de
             FROM doan_tuong_dong dtd
@@ -557,13 +550,13 @@ def get_check_detail(
 
     matches_by_input_id: dict[int, list[dict]] = {}
     for m_row in match_rows:
-        reference_key = m_row[10]
+        reference_key = m_row[9]
         pair_id = _format_pair_id(reference_key)
         meta = metadata_by_key.get(reference_key, {})
         score = float(m_row[5])
         matches_by_input_id.setdefault(m_row[0], []).append({
             "ma_doan": m_row[1],
-            "ma_phien_ban_tai_lieu": m_row[9],
+            "ma_phien_ban_tai_lieu": m_row[8],
             "reference_key": reference_key,
             "pair_id": meta.get("pair_id", pair_id),
             "category": meta.get("category", "manual" if reference_key.startswith("manual:") else "N/A"),
@@ -594,7 +587,7 @@ def get_check_detail(
             "similarity_percentage": round(best_score * 100, 2),
             "ma_doan_tham_chieu_tot_nhat": seg[11],
             "dang_chu_y": int(seg[12]),
-            "severity": _classify_severity(best_score, flag_threshold),
+            "severity": classify_sentence_severity(best_score, flag_threshold),
             "matches": matches_by_input_id.get(seg[0], []),
         })
 

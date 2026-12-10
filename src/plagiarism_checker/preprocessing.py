@@ -58,7 +58,11 @@ def split_sentences_with_spans(text: str) -> list[dict]:
     Tiền xử lý văn bản và trả về danh sách câu kèm vị trí ký tự
     (vi_tri_bat_dau, vi_tri_ket_thuc) trên văn bản đã chuẩn hóa.
     """
-    processed = preprocess_text(text)
+    return build_sentence_spans(preprocess_text(text))
+
+
+def build_sentence_spans(processed: dict) -> list[dict]:
+    """Build sentence positions from the result of preprocess_text."""
     normalized = processed["normalized_text"]
     sentences = processed["sentences"]
     tokenized_sentences = processed["tokenized_sentences"]

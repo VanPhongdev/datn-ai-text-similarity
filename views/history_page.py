@@ -15,6 +15,7 @@ from views.ui_shared import (
     format_source,
     navigate_to,
     render_page_header,
+    select_saved_check,
 )
 from views.auth_ui import require_standard_user_account
 
@@ -178,8 +179,7 @@ def render_history_page() -> None:
                     type="primary",
                     width="stretch",
                 ):
-                    st.session_state["selected_check_id"] = check_id
-                    st.session_state.pop("active_check_result", None)
+                    select_saved_check(check_id)
                     navigate_to("results")
                 if st.button(
                     "Báo cáo",
@@ -187,8 +187,7 @@ def render_history_page() -> None:
                     key=f"report_check_{check_id}",
                     width="stretch",
                 ):
-                    st.session_state["selected_check_id"] = check_id
-                    st.session_state.pop("active_check_result", None)
+                    select_saved_check(check_id)
                     navigate_to("report")
                 if st.button(
                     "Xóa",

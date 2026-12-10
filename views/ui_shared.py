@@ -43,13 +43,6 @@ PALETTE = {
     "high_border": "#FECACA",
 }
 
-CATEGORY_LABELS = {
-    "direct_copy": "Sao chép trực tiếp",
-    "word_change": "Thay đổi từ ngữ",
-    "paraphrase": "Diễn đạt lại",
-    "unrelated": "Không liên quan",
-}
-
 SOURCE_LABELS = {
     "paste": "Dán văn bản",
     "upload": "Tải tệp lên",
@@ -76,12 +69,6 @@ ADMIN_NAV_ITEMS = [
     ("methodology", "Phương pháp & đánh giá"),
     ("profile", "Hồ sơ quản trị"),
 ]
-
-
-def format_category(category: str | None) -> str:
-    if not category:
-        return "N/A"
-    return CATEGORY_LABELS.get(category, category)
 
 
 def format_source(source_type: str | None, file_name: str | None = None) -> str:
@@ -274,14 +261,6 @@ def inject_custom_styles() -> None:
             margin-bottom: 0.9rem;
             border-bottom: 1px solid #E2E8F0;
         }
-        .sidebar-eyebrow {
-            font-size: 0.7rem;
-            font-weight: 700;
-            letter-spacing: 0.08em;
-            text-transform: uppercase;
-            color: #1E3A8A;
-            margin-bottom: 0.2rem;
-        }
         .sidebar-title {
             font-family: "Source Serif 4 Variable", "Source Serif 4", Georgia, "Times New Roman", serif;
             font-size: 1.12rem;
@@ -289,19 +268,6 @@ def inject_custom_styles() -> None:
             color: #0F172A;
             line-height: 1.3;
             margin: 0;
-        }
-        .sidebar-sub {
-            font-size: 0.8rem;
-            color: #475569;
-            margin-top: 0.2rem;
-        }
-        .sidebar-section-label {
-            font-size: 0.72rem;
-            font-weight: 700;
-            letter-spacing: 0.06em;
-            text-transform: uppercase;
-            color: #475569;
-            margin: 0.75rem 0 0.35rem 0;
         }
         .sidebar-meta-card {
             background-color: #F8FAFC;
@@ -550,38 +516,6 @@ def inject_custom_styles() -> None:
             color: #1E3A8A;
         }
 
-        /* Thanh điều hướng phía trên (Top Navigation Bar) */
-        .top-nav-brand {
-            font-family: "Source Serif 4 Variable", "Source Serif 4", Georgia, "Times New Roman", serif;
-            font-size: 0.98rem;
-            font-weight: 700;
-            color: #0F172A;
-            line-height: 1.25;
-        }
-        .top-nav-role {
-            display: inline-block;
-            font-size: 0.72rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            color: #1E3A8A;
-            background-color: #EFF6FF;
-            border: 1px solid #BFDBFE;
-            padding: 0.1rem 0.45rem;
-            border-radius: 999px;
-            margin-left: 0.35rem;
-        }
-        .top-nav-role.admin {
-            color: #B91C1C;
-            background-color: #FEF2F2;
-            border-color: #FECACA;
-        }
-        .top-nav-role.warehouse {
-            color: #0F766E;
-            background-color: #F0FDFA;
-            border-color: #99F6E4;
-        }
-
         /* Expander & DataFrame viền mỏng */
         div[data-testid="stExpander"] {
             background-color: #FFFFFF;
@@ -720,9 +654,9 @@ def navigate_to(page_key: str) -> None:
         st.switch_page(target)
 
 
-def render_top_navbar(active_key: str | None = None) -> None:
-    """Giữ tương thích nếu được gọi; điều hướng chính nằm gọn trong sidebar trái."""
-    init_session_state()
+def select_saved_check(check_id: int) -> None:
+    st.session_state["selected_check_id"] = check_id
+    st.session_state.pop("active_check_result", None)
 
 
 def render_sidebar_summary(account: dict) -> None:
