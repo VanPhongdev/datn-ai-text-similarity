@@ -1,41 +1,56 @@
-
-# Python
 __pycache__/
 *.py[cod]
 *.egg-info/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
-# Virtual environment
+
 .venv/
 venv/
 env/
 
-# Environment variables and secrets
+
 .env
 .env.*
 !.env.example
+.pgpass
 
-# Local databases and generated data
+
 storage/*
 !storage/.gitkeep
 *.db
 *.sqlite
 *.sqlite3
 
-# Machine learning models and caches
-models/
+
+/models/
 .cache/
 huggingface_cache/
 
-# IDE and operating system
+
+node_modules/
+dist/
+dist-ssr/
+.vite/
+coverage/
+*.tsbuildinfo
+.eslintcache
+
+
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
 
-# Test and coverage reports
+
 .coverage
+.coverage.*
 htmlcov/
 
-node_modules/
+
+*.log
+logs/
+
+
 tmp/

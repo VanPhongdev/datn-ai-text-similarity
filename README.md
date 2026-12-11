@@ -1,26 +1,110 @@
-# Đồ án tốt nghiệp
+# AI Text Similarity
 
-## Hệ thống đánh giá mức độ trùng lặp văn bản tiếng Việt
+Đồ án tốt nghiệp về đánh giá mức độ trùng lặp văn bản tiếng Việt. Hệ thống dùng React và Tailwind CSS cho giao diện, FastAPI cho API và PostgreSQL để lưu tài khoản, lượt kiểm tra, kho tham chiếu và embedding.
 
-Ứng dụng thử nghiệm hai phương pháp so khớp văn bản: TF-IDF cho tương đồng từ vựng và Sentence-BERT cho tương đồng ngữ nghĩa. Giao diện người dùng hiển thị điểm tổng hợp, các câu cần đối chiếu và nguồn tham chiếu.
+## Cài đặt và chạy trên Windows
+
+Môi trường đã kiểm chứng gồm Python 3.13, Node.js 22, npm 10 và PostgreSQL 18 với encoding UTF-8.
+
+### 1. Cài phụ thuộc
+
+Chạy các lệnh sau từ thư mục gốc. Có thể bỏ qua lệnh tạo môi trường nếu dự án đã có `.venv`.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -r backend/requirements.txt
+npm --prefix frontend ci
+```
+
+### 2. Cấu hình PostgreSQL và môi trường
+
+Khởi động dịch vụ PostgreSQL. Nếu `ai_text_similarity` đã có các bảng và dữ liệu của ứng dụng, dùng database đó. Khi cài mới, tạo database UTF-8 rồi chạy lệnh sau **một lần trên database trống** để tạo schema. Chạy lệnh từ thư mục gốc với `psql` có trong PATH.
+
+```powershell
+psql -h 127.0.0.1 -p 5432 -U postgres -d ai_text_similarity -W -v ON_ERROR_STOP=1 --single-transaction -f database/schema.sql
+```
+
+Có thể dùng DBeaver để kết nối vào database mới và thực thi toàn bộ [schema PostgreSQL](database/schema.sql). Khi chạy ứng dụng, chỉ cần dịch vụ PostgreSQL đang hoạt động.
+
+Nếu chưa có file `.env` tương ứng, sao chép từ [mẫu backend](backend/.env.example) và [mẫu frontend](frontend/.env.example). Điều chỉnh các giá trị sau theo cấu hình máy.
+
+| File | Biến | Giá trị hoặc mục đích |
+|---|---|---|
+| `backend/.env` | `PLAGIARISM_POSTGRES_DSN` | Ví dụ dùng `host=127.0.0.1 port=5432 dbname=ai_text_similarity user=postgres`. |
+| `backend/.env` | `PGPASSWORD` | Mật khẩu PostgreSQL nếu kết nối yêu cầu. Có thể dùng biến của phiên PowerShell hoặc password file của PostgreSQL. Khi dùng password file, xóa dòng mật khẩu mẫu. |
+| `backend/.env` | `PLAGIARISM_CORS_ORIGINS` | Danh sách origin frontend được phép, phân tách bằng dấu phẩy. |
+| `frontend/.env` | `VITE_API_BASE_URL` | Dùng `/api` để gửi yêu cầu qua Vite khi chạy local. |
+| `frontend/.env` | `API_PROXY_TARGET` | Địa chỉ FastAPI, mặc định là `http://127.0.0.1:8000`. |
+
+Backend và frontend tự đọc file cấu hình riêng khi khởi động. Các biến đã đặt trong phiên PowerShell được ưu tiên. Git bỏ qua các file `.env` cục bộ. Khởi động lại tiến trình tương ứng sau khi sửa cấu hình.
+
+### 3. Chạy ứng dụng
+
+Từ thư mục gốc, chạy một lệnh trong PowerShell.
+
+```powershell
+.\dev.ps1
+```
+
+- Giao diện React tại [http://127.0.0.1:5173](http://127.0.0.1:5173).
+- Tài liệu Swagger tại [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
+
+Mỗi tệp TXT hoặc DOCX tải lên được tối đa 10 MiB. Một lô nhập kho được tối đa 20 tệp và tổng cộng 25 MiB. Lịch sử kiểm tra và danh mục kho có phân trang. CSV lịch sử xuất tất cả kết quả khớp bộ lọc.
+
+`dev.ps1` dùng Python trong `.venv` để chạy FastAPI với `--reload` và khởi động Vite trong cùng terminal. Script báo lỗi nếu cổng `8000` hoặc `5173` đã có tiến trình sử dụng. Nhấn `Ctrl+C` để dừng hai máy chủ và các tiến trình con do script tạo.
+
+Nếu chỉ chạy backend, kích hoạt `.venv` ở thư mục gốc, vào `backend/` và chạy `uvicorn main:app --reload`. Nếu chỉ chạy frontend, vào `frontend/` và chạy `npm run dev`.
+
+Để tạo tài khoản quản trị đầu tiên trên database đã có schema, chạy lệnh sau từ thư mục gốc. Nếu đã có quản trị viên, hãy dùng tài khoản hiện tại.
+
+```powershell
+.\.venv\Scripts\python backend/scripts/bootstrap_admin.py
+```
+
+Sentence-BERT dùng snapshot đã ghim của mô hình. Lần đầu cần kết nối Hugging Face nếu máy chưa có snapshot trong cache. Có thể đặt `HF_HOME` hoặc `HF_HUB_CACHE` để chọn vị trí cache.
+
+## Đăng nhập và phiên
+
+FastAPI xác thực tài khoản và kiểm tra vai trò người dùng hoặc quản trị viên. Khi đăng nhập thành công, backend cấp hai cookie.
+
+| Cookie | Thời hạn mặc định | Biến cấu hình |
+|---|---:|---|
+| `text_similarity_session` | 30 phút | `PLAGIARISM_ACCESS_TOKEN_EXPIRE_MINUTES` |
+| `text_similarity_refresh` | 7 ngày kể từ lúc đăng nhập | `PLAGIARISM_REFRESH_TOKEN_EXPIRE_DAYS` |
+
+React gửi cookie khi gọi API. Khi cookie truy cập hết hạn, React gọi `POST /api/auth/refresh` rồi thử lại yêu cầu nếu làm mới thành công. Cookie mặc định dùng `HttpOnly` và `SameSite=lax`. Cấu hình chạy local qua HTTP đặt `PLAGIARISM_COOKIE_SECURE=false`. Cấu hình staging và production yêu cầu HTTPS, cookie Secure và HttpOnly, cùng `PLAGIARISM_SECRET_KEY` dài ít nhất 32 ký tự.
+
+Phiên lưu trong bộ nhớ FastAPI. Chạy một worker và đăng nhập lại sau khi backend khởi động lại, kể cả khi `--reload` nạp lại mã.
+
+## Cấu trúc dự án
+
+| Đường dẫn | Nội dung |
+|---|---|
+| [`dev.ps1`](dev.ps1) | Chạy FastAPI và Vite cùng lúc trên Windows. |
+| [`backend/main.py`](backend/main.py) | Nạp cấu hình và cung cấp điểm khởi chạy Uvicorn. |
+| [`backend/src/plagiarism_checker/`](backend/src/plagiarism_checker/) | API, nghiệp vụ, AI/NLP và truy cập PostgreSQL. |
+| [`frontend/`](frontend/) | React, Tailwind CSS và cấu hình Vite. |
+| [`database/schema.sql`](database/schema.sql) | Schema PostgreSQL. |
+| [`datasets/`](datasets/) và [`experiments/`](experiments/) | Dữ liệu, script và kết quả thực nghiệm. |
+| [`backend/tests/`](backend/tests/) và [`frontend/tests/`](frontend/tests/) | Kiểm thử backend và kiểm thử trình duyệt. |
 
 ## Chức năng hiện có
 
 ### Tiền xử lý
 
-Module `src/plagiarism_checker/preprocessing.py` chuẩn hóa Unicode NFC và khoảng trắng, tách câu và tách từ tiếng Việt bằng Underthesea.
+Module `backend/src/plagiarism_checker/nlp/preprocessing.py` chuẩn hóa Unicode NFC và khoảng trắng, tách câu và tách từ tiếng Việt bằng Underthesea.
 
 ### So khớp TF-IDF
 
-Module `src/plagiarism_checker/lexical_matching.py` dùng TF-IDF và Cosine Similarity để xếp hạng văn bản tham chiếu theo độ tương đồng từ vựng.
+Module `backend/src/plagiarism_checker/matching/lexical_matching.py` dùng TF-IDF và Cosine Similarity để xếp hạng văn bản tham chiếu theo độ tương đồng từ vựng.
 
 ### So khớp Sentence-BERT
 
-Module `src/plagiarism_checker/semantic_matching.py` dùng model đa ngôn ngữ `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, cố định tại revision `e8f8c211226b894fcb81acc59f3b34ba3efd5f42`, để mã hóa câu thành embedding 384 chiều. Embedding được chuẩn hóa L2; tích vô hướng giữa các vector chuẩn hóa được dùng làm Cosine Similarity. Matcher hỗ trợ so khớp với kho tham chiếu và lấy Top-K kết quả.
+Module `backend/src/plagiarism_checker/matching/semantic_matching.py` dùng model đa ngôn ngữ `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, cố định tại revision `e8f8c211226b894fcb81acc59f3b34ba3efd5f42`, để mã hóa câu thành embedding 384 chiều. Embedding được chuẩn hóa L2; tích vô hướng giữa các vector chuẩn hóa được dùng làm Cosine Similarity. Matcher hỗ trợ so khớp với kho tham chiếu và lấy Top-K kết quả.
 
 ### Kết hợp kết quả
 
-Module `src/plagiarism_checker/hybrid_matching.py` kết hợp điểm TF-IDF và Sentence-BERT với trọng số mặc định 50/50 trong giao diện kiểm tra. Điểm kết hợp phục vụ xếp hạng thử nghiệm, không phải xác suất đạo văn.
+Module `backend/src/plagiarism_checker/matching/hybrid_matching.py` kết hợp điểm TF-IDF và Sentence-BERT với trọng số mặc định 50/50 trong giao diện kiểm tra. Điểm kết hợp phục vụ xếp hạng thử nghiệm, không phải xác suất đạo văn.
 
 ### Cách đọc điểm và tỷ lệ tổng thể
 
@@ -35,70 +119,40 @@ Các điểm và tỷ lệ trên hỗ trợ rà soát mức độ tương đồn
 
 ### Lưu và tái sử dụng embedding
 
-Các tham chiếu trong `data/experimental/text_pairs.csv` được đồng bộ vào SQLite dưới dạng phiên bản tài liệu và đoạn tham chiếu. Embedding float32 được lưu trong bảng `vector_nhung`. Khi khởi động, ứng dụng tạo embedding còn thiếu rồi đọc vector đã lưu để tái sử dụng.
+Các tham chiếu trong `datasets/text_pairs.csv` được đồng bộ dưới dạng phiên bản tài liệu và đoạn tham chiếu. Embedding float32 được lưu trong bảng `vector_nhung` dưới dạng `bytea` trên PostgreSQL. Khi chuẩn bị bộ đối chiếu, ứng dụng tạo embedding còn thiếu rồi đọc vector đã lưu để tái sử dụng.
 
 ### Giao diện và chức năng hệ thống
 - **Người dùng:** Dán văn bản hoặc nộp tệp TXT/DOCX, xem câu cần đối chiếu và nguồn tham chiếu, tải báo cáo HTML hoặc Markdown và xuất bảng câu CSV. Có thể mở lại báo cáo, tìm và xóa lượt kiểm tra từ Lịch sử.
 - **Quản trị viên:** Quản lý kho tham chiếu, đồng bộ embedding và xem phần Phương pháp & đánh giá.
 
-### Kiểm thử giao diện
+## Kiểm thử và bản dựng frontend
 
-AppTest kiểm tra điều hướng theo vai trò và luồng nộp, xem, tra cứu và xóa lượt kiểm tra.
+Cài phụ thuộc kiểm thử và đặt `PLAGIARISM_TEST_POSTGRES_DSN` trỏ tới máy chủ PostgreSQL dành cho kiểm thử. Tài khoản trong DSN cần quyền tạo và xóa các database tạm do bộ kiểm thử tạo. Các lệnh sau chạy từ thư mục gốc.
 
-## Cài đặt và chạy
-
-```bash
-python -m venv .venv
+```powershell
+.\.venv\Scripts\python -m pip install -r requirements.txt
+.\.venv\Scripts\python -m pytest -q
+$env:PLAYWRIGHT_CHANNEL = "chrome"
+.\.venv\Scripts\python -X utf8 frontend/tests/e2e.py
 ```
 
-Kích hoạt môi trường ảo, sau đó cài phụ thuộc và chạy ứng dụng:
+Playwright dùng Chrome hoặc Edge đã cài để kiểm tra điều hướng theo vai trò, làm mới phiên và luồng kiểm tra văn bản trên bản dựng React. Các bài kiểm thử AI dùng snapshot mô hình hiện tại.
 
-```bash
-pip install -r requirements.txt
-streamlit run app.py
-```
-
-### Tài khoản người dùng
-
-Người dùng có thể đăng ký trực tiếp ở màn hình **Đăng ký**. Tài khoản mới có vai trò `user`; mật khẩu được băm trước khi lưu. Sau khi đăng nhập, mỗi tài khoản chỉ xem được lịch sử kiểm tra của mình.
-
-Tải lại trang trong cùng trình duyệt sẽ giữ phiên đăng nhập tối đa 8 giờ khi máy chủ vẫn chạy. Phiên dùng cookie qua HTTPS và được xác minh trong tiến trình Streamlit. Đăng xuất thu hồi phiên hiện tại. Đổi mật khẩu thu hồi các phiên đang mở của tài khoản. Sau khi máy chủ khởi động lại, người dùng đăng nhập lại.
-
-Nếu chưa mở ứng dụng sau khi clone, chạy `python scripts/init_db.py` để khởi tạo SQLite. Để tạo tài khoản admin đầu tiên có quyền quản lý kho, chạy lệnh sau trong thư mục dự án:
-
-```bash
-python scripts/bootstrap_admin.py
-```
-
-Script sẽ hỏi tên đăng nhập, email, tên hiển thị và mật khẩu (mật khẩu không hiện trên màn hình). Script chỉ tạo tài khoản nếu database chưa có admin; nếu đã có, nó thông báo và không tạo tài khoản đặc quyền thứ hai.
-
-Lần đầu chạy, Sentence-BERT cần kết nối Internet để tải model đúng revision từ Hugging Face nếu snapshot chưa có trong cache. Sau khi tải thành công, các lần chạy tiếp theo dùng snapshot đã lưu trong Hugging Face cache; có thể dùng cache đó khi offline. Vị trí cache do Hugging Face mặc định hoặc biến `HF_HOME` / `HF_HUB_CACHE` quyết định.
-
-Nếu snapshot chưa có trong cache và không thể kết nối tới Hugging Face, ứng dụng báo model, revision và nguyên nhân khởi tạo rồi dừng trước khi mở giao diện kiểm tra. Hệ thống không bỏ qua Sentence-BERT, không tạo kết quả hybrid thiếu thành phần và không lưu lượt kiểm tra thành công trong trường hợp này. Hãy kết nối Internet để tải snapshot hoặc kiểm tra `HF_HOME` / `HF_HUB_CACHE` và khởi động lại ứng dụng.
-
-Ứng dụng khởi tạo schema SQLite và lưu dữ liệu vào `storage/app.db`.
-
-## Kiểm thử
-
-Chạy các test cho matcher semantic và lưu trữ SQLite:
-
-```bash
-pytest tests/test_semantic_matching.py tests/test_semantic_storage.py
-```
-
-Test hiện bao gồm embedding, chuẩn hóa vector, xếp hạng/Top-K, đầu vào rỗng hoặc không hợp lệ và vòng lưu-đọc embedding SQLite. Luồng giao diện Streamlit cũng đã được chạy bằng AppTest với kết quả tổng hợp và chi tiết nguồn tham chiếu.
+Chạy `npm --prefix frontend run build` để tạo bản production trong `frontend/dist`. Máy chủ phục vụ bản dựng cần trả `index.html` cho đường dẫn trang React và chuyển tiếp `/api` tới FastAPI nếu frontend dùng base URL `/api`.
 
 ## Đánh giá
 
 ### Bộ dữ liệu nội bộ
 
-`data/experimental/text_pairs.csv` gồm 100 cặp do nhóm tự xây dựng, chia thành bốn nhóm: sao chép trực tiếp, thay đổi từ ngữ, diễn đạt lại và không liên quan. Đây là dữ liệu thử nghiệm nội bộ; các kết quả trên bộ này chưa đại diện cho hiệu năng trên tài liệu thực tế.
+Các script trong `experiments/scripts/` đọc `datasets/text_pairs.csv` và ghi kết quả vào `experiments/results/`. Khi gọi trực tiếp từ thư mục gốc, đặt `$env:PYTHONPATH = "backend/src"` trong PowerShell. Bản VNTC dùng chính thức vẫn cần xác nhận từ dữ liệu nguồn của đồ án.
 
-Kết quả TF-IDF 80/20 trước đó được lưu tại `data/experimental/independent_test_results.csv`: Accuracy 0.80, Precision 1.00, Recall 0.7333, F1 0.8462. Cần đọc kết quả này trong phạm vi bộ dữ liệu nhỏ và cách chia cặp hiện tại.
+`datasets/text_pairs.csv` gồm 100 cặp do nhóm tự xây dựng, chia thành bốn nhóm: sao chép trực tiếp, thay đổi từ ngữ, diễn đạt lại và không liên quan. Đây là dữ liệu thử nghiệm nội bộ; các kết quả trên bộ này chưa đại diện cho hiệu năng trên tài liệu thực tế.
+
+Kết quả TF-IDF 80/20 trước đó được lưu tại `experiments/results/independent_test_results.csv`: Accuracy 0.80, Precision 1.00, Recall 0.7333, F1 0.8462. Cần đọc kết quả này trong phạm vi bộ dữ liệu nhỏ và cách chia cặp hiện tại.
 
 ### Benchmark ViePAWS
 
-Đợt đánh giá nhận diện paraphrase trên ViePAWS chọn ngưỡng trên tập dev (1.106 cặp) và đo kết quả trên tập test độc lập (1.096 cặp). Kết quả đã lưu trong `data/experimental/viepaws_results.csv`.
+Đợt đánh giá nhận diện paraphrase trên ViePAWS chọn ngưỡng trên tập dev (1.106 cặp) và đo kết quả trên tập test độc lập (1.096 cặp). Kết quả đã lưu trong `experiments/results/viepaws_results.csv`.
 
 | Phương pháp | Trọng số TF-IDF | Accuracy | Precision | Recall | F1 |
 |---|---:|---:|---:|---:|---:|

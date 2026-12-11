@@ -1,11 +1,4 @@
-streamlit>=1.66,<2
-plotly>=6,<7
-extra-streamlit-components==0.1.81
-underthesea
-scikit-learn
-pandas
-python-docx
+-r backend/requirements.txt
 pytest
-sentence-transformers
-numpy
 playwright==1.65.3
+httpx2>=2.16,<3
