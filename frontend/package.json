@@ -1,0 +1,8 @@
+{
+  "name": "text-similarity-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "vite", "build": "vite build", "preview": "vite preview" },
+  "dependencies": { "react": "^19", "react-dom": "^19", "react-router-dom": "^7", "lucide-react": "^0.511.0" },
+  "devDependencies": { "@tailwindcss/vite": "^4", "@vitejs/plugin-react": "^4", "tailwindcss": "^4", "vite": "^6" }
+}
