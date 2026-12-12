@@ -8,7 +8,7 @@ export function useData(path, revision = 0, loader = api) {
     const controller = new AbortController();
     setState({ loading: true, path, revision });
     loader(path, { signal: controller.signal })
-      .then(data => { if (!controller.signal.aborted) setState({ path, revision, data }); })
+      .then(data => { if (!controller.signal.aborted) setState({ path, revision, data, receivedAt: Date.now() }); })
       .catch(error => { if (!controller.signal.aborted) setState({ path, revision, error }); });
     return () => controller.abort();
   }, [path, revision, loader]);
@@ -40,18 +40,25 @@ export function useAction() {
   };
 }
 
-export function useFilePreview() {
+export function useFilePreview(validate) {
   const [file, setFile] = useState(null);
   const [state, setState] = useState({});
+  const [revision, setRevision] = useState(0);
   useEffect(() => {
     if (!file) return;
+    const message = validate?.(file);
+    if (message) {
+      setState({ file, error: new Error(message) });
+      return;
+    }
     const controller = new AbortController();
     setState({ loading: true, file });
     api('/files/preview', { method: 'POST', body: multipart([['file', file]]), signal: controller.signal })
       .then(data => { if (!controller.signal.aborted) setState({ data, file }); })
       .catch(error => { if (!controller.signal.aborted) setState({ error, file }); });
     return () => controller.abort();
-  }, [file]);
-  return { file, setFile, ...(file ? (state.file === file ? state : { loading: true }) : {}) };
+  }, [file, revision, validate]);
+  const retry = () => setRevision(value => value + 1);
+  return { file, setFile, retry, ...(file ? (state.file === file ? state : { loading: true }) : {}) };
 }
 

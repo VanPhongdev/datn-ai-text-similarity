@@ -2,6 +2,19 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
+  <script>
+    let preference = 'system';
+    try {
+      const saved = localStorage.getItem('similarity.theme');
+      if (saved === 'light' || saved === 'dark') preference = saved;
+    } catch {}
+    const root = document.documentElement;
+    root.dataset.preference = preference;
+    root.dataset.theme = preference === 'system'
+      ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+      : preference;
+    root.style.colorScheme = root.dataset.theme;
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Kiểm tra trùng lặp văn bản</title>
 </head>

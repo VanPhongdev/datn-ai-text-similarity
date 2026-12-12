@@ -6,12 +6,11 @@ export const userPages = [
   ['/ket-qua', 'Kết quả', BarChart3],
   ['/lich-su', 'Lịch sử', History],
   ['/bao-cao', 'Báo cáo', ClipboardList],
-  ['/tai-khoan', 'Tài khoản', UserRound],
 ];
 export const adminPages = [
-  ['/quan-tri', 'Dashboard Admin', Shield],
-  ['/quan-ly-kho', 'Quản lý kho tài liệu', FolderOpen],
-  ['/phuong-phap-danh-gia', 'Phương pháp & đánh giá', Activity],
+  ['/quan-tri', 'Tổng quan quản trị', Shield],
+  ['/quan-ly-kho', 'Quản lý kho', FolderOpen],
+  ['/phuong-phap-danh-gia', 'Phương pháp và đánh giá', Activity],
   ['/tai-khoan', 'Hồ sơ quản trị', UserRound],
 ];
 

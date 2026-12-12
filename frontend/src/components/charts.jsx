@@ -1,6 +1,6 @@
 import { Panel } from './ui';
 
-const colors = ['#365da9', '#218578', '#b96c18', '#8c63ae'];
+const colors = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)'];
 
 export function Bars({ title, rows, series = [['value', 'Số lượng']], max, percent = false, stacked = false }) {
   const totals = row => series.reduce((sum, [key]) => sum + (row[key] || 0), 0);
@@ -32,7 +32,7 @@ export function Donut({ title, values, unit }) {
   });
   return <Panel title={title}>
     <div className="donut-layout">
-      <div className="donut" style={{ background: total ? `conic-gradient(${stops.join(',')})` : '#e5eaf1' }}>
+      <div className="donut" style={{ background: total ? `conic-gradient(${stops.join(',')})` : 'var(--line)' }}>
         <div><strong>{total}</strong><small>{unit}</small></div>
       </div>
       <div className="legend vertical">{values.map(([label, count, color]) =>

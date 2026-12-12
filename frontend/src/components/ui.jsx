@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { AlertCircle, CheckCircle2, LoaderCircle } from 'lucide-react';
 
 export function Notice({ children, tone = 'info' }) {
@@ -27,16 +28,37 @@ export function Panel({ title, children, className = '' }) {
   return <section className={`panel ${className}`}>{title && <h2>{title}</h2>}{children}</section>;
 }
 
-export function Metrics({ items }) {
-  return <div className="metrics">{items.map(([label, value, detail]) => <div className="metric" key={label}>
-    <span>{label}</span><strong>{value}</strong>{detail && <small>{detail}</small>}
+export function Metrics({ items, icons = [] }) {
+  return <div className="metrics">{items.map(([label, value, detail], i) => <div className="metric" key={label}>
+    <span>{icons[i]}{label}</span><strong>{value}</strong>{detail && <small>{detail}</small>}
   </div>)}</div>;
 }
 
-export function Tabs({ labels, active, change }) {
-  return <div className="tabs" aria-label="Chọn nội dung">{labels.map((label, index) =>
-    <button key={label} type="button" className={active === index ? 'selected' : ''}
-      aria-pressed={active === index} onClick={() => change(index)}>{label}</button>)}</div>;
+export function Tabs({ labels, active, change, children, name, shortLabels }) {
+  const id = useId();
+  function navigate(event) {
+    const next = {
+      ArrowLeft: (active + labels.length - 1) % labels.length,
+      ArrowRight: (active + 1) % labels.length,
+      Home: 0,
+      End: labels.length - 1,
+    }[event.key];
+    if (next == null) return;
+    event.preventDefault();
+    event.currentTarget.children[next].focus();
+    change(next);
+  }
+  return <>
+    <div role="tablist" className="tabs" aria-label={name} onKeyDown={navigate}>
+      {labels.map((label, index) =>
+        <button key={label} type="button" role="tab" id={id + index} aria-controls={id + '-panel'}
+          aria-selected={active === index} tabIndex={active === index ? 0 : -1}
+          aria-label={shortLabels ? label : undefined} onClick={() => change(index)}>
+          {shortLabels ? <><span className="tab-full">{label}</span><span className="tab-short">{shortLabels[index]}</span></> : label}
+        </button>)}
+    </div>
+    <div role="tabpanel" id={id + '-panel'} aria-labelledby={id + active} tabIndex={0}>{children}</div>
+  </>;
 }
 
 export function Field({ label, children }) {
@@ -66,17 +88,17 @@ export function Select({ label, value, onChange, options }) {
 export function Table({ columns, rows, empty = 'Chưa có dữ liệu phù hợp.' }) {
   if (!rows.length) return <Notice>{empty}</Notice>;
   return <div className="table-wrap"><table>
-    <thead><tr>{columns.map(([label]) => <th key={label}>{label}</th>)}</tr></thead>
+    <thead><tr>{columns.map(([label]) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
     <tbody>{rows.map((row, index) => <tr key={index}>{columns.map(([label, value]) =>
       <td key={label}>{(typeof value === 'function' ? value(row) : row[value]) ?? '—'}</td>)}</tr>)}</tbody>
   </table></div>;
 }
 
-export function FilePreview({ preview }) {
+export function FilePreview({ preview, children }) {
   return <>
-    <Field label="Chọn tệp văn bản (.txt hoặc .docx)">
+    {children ?? <Field label="Chọn tệp văn bản (.txt hoặc .docx)">
       <input type="file" accept=".txt,.docx" onChange={event => preview.setFile(event.target.files[0] || null)} />
-    </Field>
+    </Field>}
     <Feedback state={preview} loading="Đang đọc tệp…" />
     {preview.data && <>
       <Notice tone="success">Đã đọc tệp {preview.data.filename} thành công.</Notice>
